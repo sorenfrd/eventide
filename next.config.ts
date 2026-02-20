@@ -1,7 +1,4 @@
-cat > next.config.ts << 'EOF'
-import type { NextConfig } from "next";
-
-const nextConfig: NextConfig = {
+const nextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
@@ -11,4 +8,3 @@ const nextConfig: NextConfig = {
 };
 
 export default nextConfig;
-EOF
