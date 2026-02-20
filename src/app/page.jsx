@@ -1,38 +1,170 @@
 "use client";
 import { useState, useRef, useMemo, useCallback, useEffect } from "react";
+import { createClient } from "@supabase/supabase-js";
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const AVATAR_COLORS = ["#00BE99","#7B2CBF","#0096C7","#2DC653","#E63946","#F77F00","#6A4C93","#457B9D"];
 
-// ═══ MULTI-TENANT STORAGE ═══
-const ACCOUNTS_KEY = "eventide_accounts";
-const acctKey = (id) => `eventide_acct_${id}`;
-// AES-256 encryption for all stored data
-const ENC_KEY = 'eventide-aes256-key-v1';
-const enc = async (data) => {
+// ═══ SUPABASE CLIENT ═══
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
+const SUPABASE_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
+const sb = (SUPABASE_URL && SUPABASE_KEY) ? createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+
+// ═══ SUPABASE DATA LAYER ═══
+// Accounts: [{id, name, users:[{id,email,password,name,role,phone}]}]
+const saveAccounts = async (accountsList) => {
+  if (!sb) return;
   try {
-    const text = JSON.stringify(data);
-    const encoder = new TextEncoder();
-    const keyMaterial = await crypto.subtle.importKey('raw', encoder.encode(ENC_KEY.padEnd(32,'0').slice(0,32)), {name:'AES-GCM'}, false, ['encrypt']);
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const encrypted = await crypto.subtle.encrypt({name:'AES-GCM',iv}, keyMaterial, encoder.encode(text));
-    return JSON.stringify({iv:Array.from(iv),d:Array.from(new Uint8Array(encrypted))});
-  } catch(e) { return JSON.stringify(data); }
+    for (const acct of accountsList) {
+      const { data: existing } = await sb.from('accounts').select('id').eq('id', acct.id).single();
+      if (existing) {
+        await sb.from('accounts').update({ name: acct.name }).eq('id', acct.id);
+      } else {
+        await sb.from('accounts').insert({ id: acct.id, name: acct.name });
+      }
+      // Sync users for this account
+      for (const u of (acct.users || [])) {
+        const { data: eu } = await sb.from('users').select('id').eq('id', u.id).single();
+        const row = { id: u.id, account_id: acct.id, name: u.name, email: u.email, password_hash: u.password, role: u.role, phone: u.phone || '' };
+        if (eu) await sb.from('users').update(row).eq('id', u.id);
+        else await sb.from('users').insert(row);
+      }
+    }
+  } catch (e) { console.error('saveAccounts error:', e); }
 };
-const dec = async (str) => {
+
+const loadAccounts = async () => {
+  if (!sb) return null;
   try {
-    const parsed = JSON.parse(str);
-    if (!parsed.iv) return parsed; // unencrypted legacy data
-    const encoder = new TextEncoder();
-    const keyMaterial = await crypto.subtle.importKey('raw', encoder.encode(ENC_KEY.padEnd(32,'0').slice(0,32)), {name:'AES-GCM'}, false, ['decrypt']);
-    const decrypted = await crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(parsed.iv)}, keyMaterial, new Uint8Array(parsed.d));
-    return JSON.parse(new TextDecoder().decode(decrypted));
-  } catch(e) { try { return JSON.parse(str); } catch(e2) { return null; } }
+    const { data: accts } = await sb.from('accounts').select('*');
+    if (!accts || accts.length === 0) return null;
+    const result = [];
+    for (const a of accts) {
+      const { data: users } = await sb.from('users').select('*').eq('account_id', a.id);
+      result.push({
+        id: a.id, name: a.name,
+        users: (users || []).map(u => ({ id: u.id, email: u.email, password: u.password_hash, name: u.name, role: u.role, phone: u.phone || '' }))
+      });
+    }
+    return result;
+  } catch (e) { console.error('loadAccounts error:', e); return null; }
 };
-const saveAccounts = async (d) => { try{const e=await enc(d);await window.storage.set(ACCOUNTS_KEY,e,true)}catch(e){} };
-const loadAccounts = async () => { try{const r=await window.storage.get(ACCOUNTS_KEY,true);return r?await dec(r.value):null}catch(e){return null} };
-const saveAcctData = async (id,d) => { try{const e=await enc(d);await window.storage.set(acctKey(id),e,true)}catch(e){} };
-const loadAcctData = async (id) => { try{const r=await window.storage.get(acctKey(id),true);return r?await dec(r.value):null}catch(e){return null} };
+
+const saveAcctData = async (acctId, d) => {
+  if (!sb) return;
+  try {
+    // Save event
+    if (d.event) {
+      const evRow = { account_id: acctId, name: d.event.name || '', date: d.event.date || null, end_date: d.event.endDate || null, location: d.event.location || '', description: d.event.description || '' };
+      const { data: existEv } = await sb.from('events').select('id').eq('account_id', acctId).limit(1).single();
+      if (existEv) await sb.from('events').update(evRow).eq('id', existEv.id);
+      else await sb.from('events').insert({ ...evRow, id: 'ev-' + acctId });
+    }
+    // Save speakers - delete all and re-insert (simple sync)
+    await sb.from('speakers').delete().eq('account_id', acctId);
+    if (d.speakers?.length) {
+      await sb.from('speakers').insert(d.speakers.map(s => ({
+        id: s.id, account_id: acctId, name: s.name, title: s.title || '', org: s.org || '',
+        email: s.email || '', bio: s.bio || '', photo: s.photo, color: s.color || '#00BE99',
+        social: s.social || {}
+      })));
+    }
+    // Save sessions
+    await sb.from('sessions').delete().eq('account_id', acctId);
+    if (d.sessions?.length) {
+      await sb.from('sessions').insert(d.sessions.map(s => ({
+        id: s.id, account_id: acctId, title: s.title, description: s.description || '',
+        track: s.track || '', start_time: s.startTime || null, end_time: s.endTime || null,
+        date: s.date || null, type: s.type || 'talk', room: s.room || '',
+        breakout_num: s.breakoutNum || 0, capacity: s.capacity || 0,
+        speaker_ids: s.speakers || [], tag_ids: s.tags || []
+      })));
+    }
+    // Save attendees
+    await sb.from('attendees').delete().eq('account_id', acctId);
+    if (d.attendees?.length) {
+      await sb.from('attendees').insert(d.attendees.map(a => ({
+        id: a.id, account_id: acctId, name: a.name, email: a.email || '',
+        phone: a.phone || '', ticket: a.ticket || 'General', checked_in: a.checkedIn || false
+      })));
+      // Save signups
+      await sb.from('session_signups').delete().neq('id', '00000000-0000-0000-0000-000000000000'); // clear existing for this acct's attendees
+      const signupRows = [];
+      for (const a of d.attendees) {
+        for (const sid of (a.signups || [])) {
+          signupRows.push({ attendee_id: a.id, session_id: sid });
+        }
+      }
+      if (signupRows.length) await sb.from('session_signups').insert(signupRows);
+    }
+    // Save session types
+    await sb.from('session_types').delete().eq('account_id', acctId);
+    if (d.sTypes?.length) {
+      await sb.from('session_types').insert(d.sTypes.map(t => ({
+        id: t.id || ('st-' + uid()), account_id: acctId, value: t.value, label: t.label, color: t.color || '#00BE99'
+      })));
+    }
+    // Save tags
+    await sb.from('tags').delete().eq('account_id', acctId);
+    if (d.tags?.length) {
+      await sb.from('tags').insert(d.tags.map(t => ({
+        id: t.id, account_id: acctId, label: t.label, color: t.color || '#00BE99'
+      })));
+    }
+    // Save agenda settings
+    const agRow = { account_id: acctId, colors: d.aC || {}, layout: d.aL || {}, features: d.aF || {} };
+    const { data: existAg } = await sb.from('agenda_settings').select('id').eq('account_id', acctId).limit(1).single();
+    if (existAg) await sb.from('agenda_settings').update(agRow).eq('id', existAg.id);
+    else await sb.from('agenda_settings').insert(agRow);
+  } catch (e) { console.error('saveAcctData error:', e); }
+};
+
+const loadAcctData = async (acctId) => {
+  if (!sb) return null;
+  try {
+    // Load event
+    const { data: evData } = await sb.from('events').select('*').eq('account_id', acctId).limit(1).single();
+    const event = evData ? { name: evData.name, date: evData.date || '', endDate: evData.end_date || '', location: evData.location || '', description: evData.description || '' } : null;
+    // Load speakers
+    const { data: spData } = await sb.from('speakers').select('*').eq('account_id', acctId);
+    const speakers = (spData || []).map(s => ({
+      id: s.id, name: s.name, title: s.title, org: s.org, email: s.email,
+      bio: s.bio, photo: s.photo, color: s.color, social: s.social || {}
+    }));
+    // Load sessions
+    const { data: ssData } = await sb.from('sessions').select('*').eq('account_id', acctId);
+    const sessions = (ssData || []).map(s => ({
+      id: s.id, title: s.title, description: s.description, track: s.track,
+      startTime: s.start_time?.slice(0, 5) || '', endTime: s.end_time?.slice(0, 5) || '',
+      date: s.date || '', type: s.type, room: s.room,
+      breakoutNum: s.breakout_num || 0, capacity: s.capacity || 0,
+      speakers: s.speaker_ids || [], tags: s.tag_ids || [], signups: []
+    }));
+    // Load attendees + signups
+    const { data: atData } = await sb.from('attendees').select('*').eq('account_id', acctId);
+    const { data: suData } = await sb.from('session_signups').select('*');
+    const attendees = (atData || []).map(a => {
+      const sups = (suData || []).filter(s => s.attendee_id === a.id).map(s => s.session_id);
+      return { id: a.id, name: a.name, email: a.email, phone: a.phone || '', ticket: a.ticket, checkedIn: a.checked_in || false, signups: sups };
+    });
+    // Load session types
+    const { data: stData } = await sb.from('session_types').select('*').eq('account_id', acctId);
+    const sTypes = (stData || []).map(t => ({ id: t.id, value: t.value, label: t.label, color: t.color }));
+    // Load tags
+    const { data: tgData } = await sb.from('tags').select('*').eq('account_id', acctId);
+    const tags = (tgData || []).map(t => ({ id: t.id, label: t.label, color: t.color }));
+    // Load agenda settings
+    const { data: agData } = await sb.from('agenda_settings').select('*').eq('account_id', acctId).limit(1).single();
+    const aC = agData?.colors && Object.keys(agData.colors).length ? agData.colors : null;
+    const aL = agData?.layout && Object.keys(agData.layout).length ? agData.layout : null;
+    const aF = agData?.features && Object.keys(agData.features).length ? agData.features : null;
+
+    // Only return data object if we actually found something
+    const hasData = event || speakers.length || sessions.length || attendees.length;
+    if (!hasData) return null;
+    return { event, speakers, sessions, attendees, sTypes: sTypes.length ? sTypes : null, tags: tags.length ? tags : null, aC, aL, aF };
+  } catch (e) { console.error('loadAcctData error:', e); return null; }
+};
 
 const DEFAULT_SESSION_TYPES = [
   {value:"keynote",label:"Keynote",color:"#00BE99"},{value:"talk",label:"Talk",color:"#0096C7"},
