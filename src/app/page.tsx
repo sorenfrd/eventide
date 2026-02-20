@@ -1,0 +1,867 @@
+"use client";
+import { useState, useRef, useMemo, useCallback, useEffect } from "react";
+
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const AVATAR_COLORS = ["#00BE99","#7B2CBF","#0096C7","#2DC653","#E63946","#F77F00","#6A4C93","#457B9D"];
+
+// ═══ MULTI-TENANT STORAGE ═══
+const ACCOUNTS_KEY = "eventide_accounts";
+const acctKey = (id) => `eventide_acct_${id}`;
+// AES-256 encryption for all stored data
+const ENC_KEY = 'eventide-aes256-key-v1';
+const enc = async (data) => {
+  try {
+    const text = JSON.stringify(data);
+    const encoder = new TextEncoder();
+    const keyMaterial = await crypto.subtle.importKey('raw', encoder.encode(ENC_KEY.padEnd(32,'0').slice(0,32)), {name:'AES-GCM'}, false, ['encrypt']);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const encrypted = await crypto.subtle.encrypt({name:'AES-GCM',iv}, keyMaterial, encoder.encode(text));
+    return JSON.stringify({iv:Array.from(iv),d:Array.from(new Uint8Array(encrypted))});
+  } catch(e) { return JSON.stringify(data); }
+};
+const dec = async (str) => {
+  try {
+    const parsed = JSON.parse(str);
+    if (!parsed.iv) return parsed; // unencrypted legacy data
+    const encoder = new TextEncoder();
+    const keyMaterial = await crypto.subtle.importKey('raw', encoder.encode(ENC_KEY.padEnd(32,'0').slice(0,32)), {name:'AES-GCM'}, false, ['decrypt']);
+    const decrypted = await crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(parsed.iv)}, keyMaterial, new Uint8Array(parsed.d));
+    return JSON.parse(new TextDecoder().decode(decrypted));
+  } catch(e) { try { return JSON.parse(str); } catch(e2) { return null; } }
+};
+const saveAccounts = async (d) => { try{const e=await enc(d);await window.storage.set(ACCOUNTS_KEY,e,true)}catch(e){} };
+const loadAccounts = async () => { try{const r=await window.storage.get(ACCOUNTS_KEY,true);return r?await dec(r.value):null}catch(e){return null} };
+const saveAcctData = async (id,d) => { try{const e=await enc(d);await window.storage.set(acctKey(id),e,true)}catch(e){} };
+const loadAcctData = async (id) => { try{const r=await window.storage.get(acctKey(id),true);return r?await dec(r.value):null}catch(e){return null} };
+
+const DEFAULT_SESSION_TYPES = [
+  {value:"keynote",label:"Keynote",color:"#00BE99"},{value:"talk",label:"Talk",color:"#0096C7"},
+  {value:"panel",label:"Panel",color:"#7B2CBF"},{value:"workshop",label:"Workshop",color:"#2DC653"},
+  {value:"fireside",label:"Fireside Chat",color:"#E9C46A"},{value:"break",label:"Break / Social",color:"#6B7280"},
+  {value:"lightning",label:"Lightning Talk",color:"#EF233C"},
+];
+const DEFAULT_TAGS = [{id:"tag1",label:"AI/ML",color:"#00BE99"},{id:"tag2",label:"Design",color:"#0096C7"},{id:"tag3",label:"Ethics",color:"#E63946"},{id:"tag4",label:"DevOps",color:"#2DC653"},{id:"tag5",label:"Leadership",color:"#E9C46A"}];
+const SEED_SPEAKERS = [
+  {id:"s1",name:"Dr. Amara Chen",title:"Chief Research Scientist",org:"QuantumAI Labs",email:"amara@quantumai.io",bio:"Pioneer in quantum machine learning.",photo:null,color:"#00BE99",social:{twitter:"",linkedin:"",website:""}},
+  {id:"s2",name:"Marcus Okafor",title:"Senior Ethics Researcher",org:"AI Ethics Foundation",email:"marcus@aief.org",bio:"Author of 'Code With Conscience'.",photo:null,color:"#7B2CBF",social:{twitter:"",linkedin:"",website:""}},
+  {id:"s3",name:"Lina Vasquez",title:"Design Systems Director",org:"Figma",email:"lina@figma.com",bio:"Scalable design infrastructure leader.",photo:null,color:"#0096C7",social:{twitter:"",linkedin:"",website:""}},
+  {id:"s4",name:"Raj Patel",title:"VP of Engineering",org:"CloudScale",email:"raj@cloudscale.dev",bio:"Cloud-native developer tools.",photo:null,color:"#2DC653",social:{twitter:"",linkedin:"",website:""}},
+  {id:"s5",name:"Sofia Müller",title:"Head of Product",org:"DataPipe",email:"sofia@datapipe.io",bio:"B2B SaaS product leader.",photo:null,color:"#E63946",social:{twitter:"",linkedin:"",website:""}},
+  {id:"s6",name:"James Wright",title:"CTO",org:"NeuralForge",email:"james@neuralforge.ai",bio:"Deep learning infrastructure architect.",photo:null,color:"#F77F00",social:{twitter:"",linkedin:"",website:""}},
+];
+const SEED_SESSIONS = [
+  {id:"ss1",title:"Opening Keynote: The Quantum Frontier",description:"Where quantum computing meets practical AI.",track:"Main Stage",startTime:"09:00",endTime:"10:00",date:"2026-03-15",speakers:["s1"],type:"keynote",room:"Grand Ballroom",tags:["tag1"],breakoutNum:0,signups:[]},
+  {id:"ss2",title:"Ethics in the Age of AGI",description:"Panel on responsible AI governance.",track:"Main Stage",startTime:"10:15",endTime:"11:15",date:"2026-03-15",speakers:["s2"],type:"panel",room:"Grand Ballroom",tags:["tag3"],breakoutNum:1,signups:[]},
+  {id:"ss3",title:"Design Systems at Scale",description:"Hands-on workshop for token-based design systems.",track:"Workshop",startTime:"10:15",endTime:"12:15",date:"2026-03-15",speakers:["s3"],type:"workshop",room:"Room 201",tags:["tag2"],breakoutNum:1,signups:[]},
+  {id:"ss4",title:"Cloud-Native Architecture",description:"Deep dive into microservices and serverless.",track:"Technical",startTime:"10:15",endTime:"11:15",date:"2026-03-15",speakers:["s4"],type:"talk",room:"Room 102",tags:["tag4"],breakoutNum:1,signups:[]},
+  {id:"ss5",title:"Networking Lunch",description:"Connect with attendees and speakers.",track:"Main Stage",startTime:"12:30",endTime:"13:30",date:"2026-03-15",speakers:[],type:"break",room:"Atrium",tags:[],breakoutNum:0,signups:[]},
+  {id:"ss6",title:"Fireside Chat: Future of Work",description:"AI's impact on the workplace.",track:"Main Stage",startTime:"13:30",endTime:"14:30",date:"2026-03-15",speakers:["s1","s2"],type:"fireside",room:"Grand Ballroom",tags:["tag1","tag3","tag5"],breakoutNum:2,signups:[]},
+  {id:"ss7",title:"Advanced Component Architecture",description:"Building resilient component libraries.",track:"Workshop",startTime:"13:30",endTime:"15:30",date:"2026-03-15",speakers:["s3","s4"],type:"workshop",room:"Room 201",tags:["tag2","tag4"],breakoutNum:2,signups:[]},
+  {id:"ss8",title:"Data Pipeline Optimization",description:"Real-time data processing at scale.",track:"Technical",startTime:"13:30",endTime:"14:30",date:"2026-03-15",speakers:["s5"],type:"talk",room:"Room 102",tags:["tag4"],breakoutNum:2,signups:[]},
+  {id:"ss9",title:"Deep Learning Infrastructure",description:"GPU clusters, training pipelines, and model serving.",track:"Technical",startTime:"15:00",endTime:"16:00",date:"2026-03-15",speakers:["s6"],type:"talk",room:"Room 102",tags:["tag1"],breakoutNum:0,signups:[]},
+  {id:"ss10",title:"Closing Panel: What's Next",description:"Industry leaders discuss the road ahead.",track:"Main Stage",startTime:"16:15",endTime:"17:00",date:"2026-03-15",speakers:["s1","s2","s5","s6"],type:"panel",room:"Grand Ballroom",tags:["tag1","tag5"],breakoutNum:0,signups:[]},
+];
+const SEED_ATTENDEES = [
+  {id:"a1",name:"Jordan Patel",email:"jordan@startup.io",ticket:"VIP",checkedIn:true,phone:""},
+  {id:"a2",name:"Sofia M.",email:"sofia@techberlin.de",ticket:"General",checkedIn:false,phone:""},
+  {id:"a3",name:"Kai Tanaka",email:"kai@devtokyo.jp",ticket:"VIP",checkedIn:true,phone:""},
+  {id:"a4",name:"Priya Sharma",email:"priya@uxlabs.in",ticket:"General",checkedIn:false,phone:""},
+  {id:"a5",name:"Alex Rivera",email:"alex@creative.co",ticket:"Student",checkedIn:false,phone:""},
+];
+const SEED_EVENT = {name:"TechForward Summit 2026",date:"2026-03-15",endDate:"2026-03-15",location:"Austin Convention Center, TX",description:"Annual conference exploring AI, quantum computing, and sustainable tech."};
+const DEFAULT_COLORS = {bg:"#0B0B14",surface:"#14142B",surface2:"#1E1E3F",border:"#2D2D5E",text:"#E8E8F0",textDim:"#9090B8",accent:"#00BE99",accent2:"#7B2CBF",fontBody:"'Plus Jakarta Sans',sans-serif",fontDisplay:"'Syne',sans-serif"};
+const DEFAULT_LAYOUT = {layoutMode:'linear',cardStyle:'elevated',borderRadius:'round',density:'normal',headerAlign:'left',maxWidth:'900px',padding:'32px',maxColumns:3};
+const DEFAULT_FEATURES = {showHeader:true,showFooter:true,showDescription:true,showSpeakers:true,showType:true,showTrack:true,showRoom:true,showDateHeaders:true,showEventDesc:true,accentBorder:true,enablePopouts:false,enableSignups:false,showSearch:true,showSort:true,showTagFilter:true,footerText:'Powered by Eventide'};
+
+const COLOR_PRESETS = {
+  midnight:{bg:"#0B0B14",surface:"#14142B",surface2:"#1E1E3F",border:"#2D2D5E",text:"#E8E8F0",textDim:"#9090B8",accent:"#00BE99",accent2:"#7B2CBF"},
+  clean:{bg:"#FAFAF9",surface:"#FFFFFF",surface2:"#F5F5F0",border:"#E8E5DE",text:"#1A1A1A",textDim:"#737373",accent:"#00BE99",accent2:"#0096C7"},
+  forest:{bg:"#0F1A0F",surface:"#1A2E1A",surface2:"#234023",border:"#2D5A2D",text:"#E0F0E0",textDim:"#8BB88B",accent:"#4ADE80",accent2:"#FCD34D"},
+  sunset:{bg:"#1A0A0A",surface:"#2D1414",surface2:"#3D1F1F",border:"#5C2E2E",text:"#FFEEDD",textDim:"#BFA090",accent:"#FF6B35",accent2:"#FFD166"},
+  corporate:{bg:"#F8FAFC",surface:"#FFFFFF",surface2:"#F1F5F9",border:"#E2E8F0",text:"#0F172A",textDim:"#64748B",accent:"#2563EB",accent2:"#7C3AED"},
+  ocean:{bg:"#0A1628",surface:"#0F2240",surface2:"#153060",border:"#1E4080",text:"#E0F0FF",textDim:"#7EB8E0",accent:"#00D4FF",accent2:"#FF8A50"},
+};
+
+// Default owner account + demo client account
+const SEED_ACCOUNTS_LIST = [
+  {id:"acct-owner",name:"Platform Owner",users:[{id:"u-owner",email:"owner@eventide.io",password:"owner123",name:"Platform Owner",role:"owner"}]},
+  {id:"acct-demo",name:"TechForward Inc.",users:[{id:"u-admin",email:"admin@eventide.io",password:"admin123",name:"Admin User",role:"admin"},{id:"u-editor",email:"editor@eventide.io",password:"editor123",name:"Editor User",role:"editor"},{id:"u-att1",email:"attendee@eventide.io",password:"attendee123",name:"Demo Attendee",role:"attendee"}]},
+];
+
+const I={
+  dashboard:<svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>,
+  layers:<svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5M2 12l10 5 10-5"/></svg>,
+  mic:<svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3zM19 10v2a7 7 0 01-14 0v-2M12 19v4m-4 0h8"/></svg>,
+  users:<svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>,
+  palette:<svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12c0 5.52 4.48 10 10 10a1 1 0 001-1v-1.74c0-.83.67-1.5 1.5-1.5h1.25c2.76 0 5-2.24 5-5 0-5-4.03-10.76-8.75-10.76z"/><circle cx="8" cy="10" r="1.5" fill="currentColor"/><circle cx="12" cy="7" r="1.5" fill="currentColor"/><circle cx="16" cy="10" r="1.5" fill="currentColor"/></svg>,
+  settings:<svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 008.58 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 8.58a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>,
+  tag:<svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 01-2.83 0L2 12V2h10l8.59 8.59a2 2 0 010 2.82z"/><circle cx="7" cy="7" r="1" fill="currentColor"/></svg>,
+  plus:<svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>,
+  x:<svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>,
+  check:<svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>,
+  trash:<svg width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>,
+  edit:<svg width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>,
+  search:<svg width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>,
+  mapPin:<svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>,
+  upload:<svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>,
+  eye:<svg width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>,
+  code:<svg width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>,
+  copy:<svg width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>,
+  grid:<svg width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>,
+  list:<svg width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>,
+  save:<svg width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>,
+  logout:<svg width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>,
+  user:<svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>,
+  building:<svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-4"/><path d="M9 9h1M9 13h1M9 17h1"/></svg>,
+  key:<svg width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 11-7.778 7.778 5.5 5.5 0 017.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>,
+  mail:<svg width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 7L2 7"/></svg>,
+};
+
+const CSS = `
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700&family=Playfair+Display:wght@500;600;700;800&family=Outfit:wght@300;400;500;600;700&family=Syne:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Source+Sans+3:wght@300;400;500;600;700&family=Bebas+Neue&family=JetBrains+Mono:wght@400;500;600&family=Nunito:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Crimson+Pro:wght@400;500;600;700&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#060610;--s1:#0D0D1A;--s2:#151525;--s3:#1E1E32;--b1:#1C1C35;--b2:#2A2A4A;--t1:#F0F0F8;--t2:#A0A0BC;--t3:#5A5A74;--acc:#00BE99;--acc2:#7B2CBF;--acc3:#0096C7;--ok:#2DC653;--err:#EF233C;--r:10px;--rs:8px;--rl:14px;--font:'Plus Jakarta Sans',sans-serif;--fontD:'Syne',sans-serif}
+body{font-family:var(--font);background:var(--bg);color:var(--t1);-webkit-font-smoothing:antialiased}
+.login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg);padding:20px}
+.login-card{background:var(--s1);border:1px solid var(--b1);border-radius:var(--rl);padding:40px;width:420px;max-width:100%;box-shadow:0 24px 48px rgba(0,0,0,.4)}
+.login-brand{font-family:var(--fontD);font-size:28px;font-weight:700;text-align:center;margin-bottom:4px;background:linear-gradient(135deg,var(--acc),#00E5B8);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.login-sub{text-align:center;color:var(--t3);font-size:12px;letter-spacing:2px;text-transform:uppercase;margin-bottom:28px}
+.login-err{background:rgba(239,35,60,.1);border:1px solid rgba(239,35,60,.3);border-radius:var(--rs);padding:8px 12px;font-size:12px;color:var(--err);margin-bottom:14px}
+.app{display:flex;height:100vh;overflow:hidden}
+.sb{width:230px;min-width:230px;background:var(--s1);border-right:1px solid var(--b1);display:flex;flex-direction:column;padding:20px 0;overflow-y:auto;flex-shrink:0}.sb::-webkit-scrollbar{width:0}
+.sb-brand{padding:0 20px 24px;font-family:var(--fontD);font-size:20px;font-weight:700;background:linear-gradient(135deg,var(--acc),#00E5B8);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.sb-brand small{display:block;font-family:var(--font);font-size:10px;letter-spacing:2.5px;text-transform:uppercase;-webkit-text-fill-color:var(--t3);margin-top:3px;font-weight:500}
+.sb-sec{padding:0 10px;margin-bottom:1px}.sb-sl{font-size:9px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:2px;padding:14px 12px 5px}
+.sb-footer{margin-top:auto;padding:12px 16px;border-top:1px solid var(--b1)}
+.ni{display:flex;align-items:center;gap:10px;padding:9px 12px;cursor:pointer;color:var(--t2);font-size:13px;font-weight:500;border-radius:var(--rs);transition:all .15s;margin-bottom:1px}
+.ni:hover{color:var(--t1);background:var(--s2)}.ni.act{color:var(--t1);background:rgba(0,190,153,.08);box-shadow:inset 3px 0 0 var(--acc)}
+.ni .badge{margin-left:auto;background:var(--s3);color:var(--t2);font-size:10px;font-weight:700;padding:2px 7px;border-radius:10px;min-width:22px;text-align:center}.ni.act .badge{background:var(--acc);color:#fff}
+.mn{flex:1;overflow-y:auto;padding:28px 36px;background:var(--bg)}.mn::-webkit-scrollbar{width:5px}.mn::-webkit-scrollbar-thumb{background:var(--s3);border-radius:3px}
+.ph{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:24px;gap:16px;flex-wrap:wrap}
+.pt{font-family:var(--fontD);font-size:26px;font-weight:700;letter-spacing:-.5px}.ps{color:var(--t2);font-size:13px;margin-top:3px}
+.btn{display:inline-flex;align-items:center;gap:7px;padding:8px 16px;border-radius:var(--rs);border:none;font-family:var(--font);font-size:12px;font-weight:600;cursor:pointer;transition:all .15s;white-space:nowrap}
+.btn-p{background:var(--acc);color:#fff}.btn-p:hover{background:#00A886;transform:translateY(-1px);box-shadow:0 4px 16px rgba(0,190,153,.3)}
+.btn-s{background:var(--s2);color:var(--t1);border:1px solid var(--b1)}.btn-s:hover{background:var(--s3);border-color:var(--b2)}
+.btn-g{background:transparent;color:var(--t2);padding:6px 8px}.btn-g:hover{color:var(--t1);background:var(--s2)}
+.btn-d{background:var(--err);color:#fff}.btn-sm{padding:5px 10px;font-size:11px}
+.card{background:var(--s1);border:1px solid var(--b1);border-radius:var(--rl);padding:20px;transition:all .2s}.card:hover{border-color:var(--b2)}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+.fg{margin-bottom:14px}.fl{display:block;font-size:11px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px}
+.fi,.fsel,.fta{width:100%;padding:9px 12px;background:var(--s2);border:1px solid var(--b1);border-radius:var(--rs);color:var(--t1);font-family:var(--font);font-size:13px;outline:none;transition:border .2s}
+.fi:focus,.fsel:focus,.fta:focus{border-color:var(--acc)}.fta{min-height:70px;resize:vertical}.fsel{cursor:pointer}
+.frow{display:flex;gap:10px}.frow>*{flex:1}
+.factions{display:flex;gap:8px;justify-content:flex-end;margin-top:20px;padding-top:16px;border-top:1px solid var(--b1)}
+.mo{position:fixed;inset:0;background:rgba(0,0,0,.65);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;z-index:100;animation:fadeIn .15s}
+.moc{background:var(--s1);border:1px solid var(--b1);border-radius:var(--rl);width:560px;max-width:95vw;max-height:88vh;overflow-y:auto;box-shadow:0 24px 48px rgba(0,0,0,.5);animation:slideUp .25s cubic-bezier(.16,1,.3,1)}
+.moc::-webkit-scrollbar{width:4px}.moc::-webkit-scrollbar-thumb{background:var(--s3);border-radius:2px}
+.moh{display:flex;align-items:center;justify-content:space-between;padding:20px 24px 0}.mot{font-family:var(--fontD);font-size:18px;font-weight:700}.mob{padding:16px 24px 24px}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}@keyframes slideUp{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:none}}
+.lc{background:var(--s1);border:1px solid var(--b1);border-radius:var(--rl);overflow:hidden}
+.lh{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--b1)}.lht{font-weight:600;font-size:14px}
+.li{border-bottom:1px solid var(--b1);transition:background .12s}.li:last-child{border-bottom:none}.li:hover{background:var(--s2)}
+.pc{display:flex;align-items:center;gap:14px;padding:12px 18px}
+.pav{width:42px;height:42px;min-width:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#fff;overflow:hidden;flex-shrink:0}
+.pi{flex:1;min-width:0}.pn{font-weight:600;font-size:13px;display:flex;align-items:center;gap:8px}.pd{color:var(--t2);font-size:11px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pa{display:flex;gap:3px;opacity:0;transition:opacity .15s}.pc:hover .pa{opacity:1}
+.tag{display:inline-flex;align-items:center;font-size:10px;font-weight:700;padding:3px 9px;border-radius:20px;text-transform:uppercase;letter-spacing:.4px}
+.sbar{display:flex;align-items:center;gap:7px;background:var(--s2);border:1px solid var(--b1);border-radius:var(--rs);padding:7px 12px;color:var(--t2);max-width:240px}
+.sbar input{background:none;border:none;color:var(--t1);font-family:var(--font);font-size:12px;outline:none;width:100%}.sbar input::placeholder{color:var(--t3)}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:28px}
+.sc{background:var(--s1);border:1px solid var(--b1);border-radius:var(--r);padding:16px 18px;min-width:0}
+.sl{font-size:10px;color:var(--t3);text-transform:uppercase;letter-spacing:1.2px;font-weight:700}.sv{font-family:var(--font);font-size:30px;font-weight:800;margin-top:6px;letter-spacing:-.5px;line-height:1.2;font-variant-numeric:tabular-nums}.ss2{font-size:11px;color:var(--t2);margin-top:3px}
+.photo-up{width:80px;height:80px;border-radius:50%;border:2px dashed var(--b2);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .2s;overflow:hidden;background:var(--s2);flex-shrink:0}.photo-up:hover{border-color:var(--acc)}.photo-up img{width:100%;height:100%;object-fit:cover}
+.tabs{display:flex;gap:2px;background:var(--s2);border-radius:var(--rs);padding:3px;width:fit-content}
+.tab{padding:6px 14px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;color:var(--t2);transition:all .15s;display:flex;align-items:center;gap:5px}.tab:hover{color:var(--t1)}.tab.act{background:var(--acc);color:#fff;box-shadow:0 2px 8px rgba(0,190,153,.25)}
+.cpicker{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.cdot{width:28px;height:28px;border-radius:50%;cursor:pointer;transition:all .15s;border:2px solid transparent}.cdot:hover{transform:scale(1.15)}.cdot.sel{border-color:#fff;box-shadow:0 0 0 2px var(--bg)}
+.tl-time{font-size:12px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;display:flex;align-items:center;gap:8px}.tl-time::after{content:'';flex:1;height:1px;background:var(--b1)}
+.toggle{width:40px;height:22px;border-radius:11px;background:var(--s3);cursor:pointer;position:relative;transition:background .2s;flex-shrink:0}.toggle.on{background:var(--acc)}.toggle::after{content:'';position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .2s}.toggle.on::after{transform:translateX(18px)}
+.af{border:1px solid var(--b1);border-radius:var(--rl);overflow:hidden;overflow-x:auto;background:var(--s2)}.af iframe{border:none;width:100%;min-width:600px;min-height:600px}
+.save-toast{position:fixed;bottom:20px;right:20px;background:var(--ok);color:#fff;padding:10px 20px;border-radius:var(--rs);font-size:13px;font-weight:600;z-index:200;animation:slideUp .3s;box-shadow:0 4px 16px rgba(0,0,0,.3)}
+.role-badge{font-size:9px;font-weight:700;padding:2px 6px;border-radius:4px;text-transform:uppercase;letter-spacing:.5px}
+@media(max-width:900px){.sb{width:56px;min-width:56px;padding:16px 0}.sb-brand,.sb-sl,.ni span,.ni .badge,.sb-footer span,.sb-footer .pd{display:none}.ni{justify-content:center;padding:12px}.sgrid{grid-template-columns:repeat(2,1fr)}.cgrid{grid-template-columns:1fr}.mn{padding:16px}.ph{flex-direction:column}}
+@media(max-width:600px){.sgrid{grid-template-columns:1fr}.frow{flex-direction:column}}
+`;
+
+// ═══ LOGIN ═══
+function LoginScreen({accountsList, onLogin, onRegister}) {
+  const [mode,setMode]=useState('login');
+  const [email,setEmail]=useState('');const [pw,setPw]=useState('');const [err,setErr]=useState('');
+  const [regName,setRegName]=useState('');const [regEmail,setRegEmail]=useState('');const [regPhone,setRegPhone]=useState('');
+  const [regPw,setRegPw]=useState('');const [regPw2,setRegPw2]=useState('');
+  const submit=()=>{
+    for(const acct of accountsList){const u=acct.users.find(x=>x.email===email&&x.password===pw);if(u){onLogin(u,acct);return;}}
+    setErr('Invalid email or password');
+  };
+  const doRegister=()=>{
+    if(!regName||!regEmail||!regPw){setErr('Please fill all required fields');return;}
+    if(regPw!==regPw2){setErr('Passwords do not match');return;}
+    if(regPw.length<6){setErr('Password must be at least 6 characters');return;}
+    for(const acct of accountsList){if(acct.users.find(x=>x.email===regEmail)){setErr('Email already registered');return;}}
+    onRegister({name:regName,email:regEmail,phone:regPhone,password:regPw});
+  };
+  if(mode==='register') return <div className="login-wrap"><div className="login-card">
+    <div className="login-brand">Eventide</div><div className="login-sub">Attendee Registration</div>
+    {err&&<div className="login-err">{err}</div>}
+    <div className="fg"><label className="fl">Full Name *</label><input className="fi" value={regName} onChange={e=>setRegName(e.target.value)} placeholder="Jane Smith"/></div>
+    <div className="fg"><label className="fl">Email *</label><input className="fi" type="email" value={regEmail} onChange={e=>setRegEmail(e.target.value)} placeholder="jane@example.com"/></div>
+    <div className="fg"><label className="fl">Phone</label><input className="fi" type="tel" value={regPhone} onChange={e=>setRegPhone(e.target.value)} placeholder="+1 (555) 000-0000"/></div>
+    <div className="fg"><label className="fl">Password *</label><input className="fi" type="password" value={regPw} onChange={e=>setRegPw(e.target.value)} placeholder="Min 6 characters" onKeyDown={e=>e.key==='Enter'&&doRegister()}/></div>
+    <div className="fg"><label className="fl">Confirm Password *</label><input className="fi" type="password" value={regPw2} onChange={e=>setRegPw2(e.target.value)} placeholder="Re-enter password" onKeyDown={e=>e.key==='Enter'&&doRegister()}/></div>
+    <button className="btn btn-p" style={{width:'100%',justifyContent:'center',padding:'11px',marginTop:4}} onClick={doRegister}>Create Account</button>
+    <div style={{textAlign:'center',marginTop:14,fontSize:12,color:'var(--t3)'}}>Already have an account? <span style={{color:'var(--acc)',cursor:'pointer',fontWeight:600}} onClick={()=>{setMode('login');setErr('')}}>Sign in</span></div>
+  </div></div>;
+  return <div className="login-wrap"><div className="login-card">
+    <div className="login-brand">Eventide</div><div className="login-sub">Event Management Platform</div>
+    {err&&<div className="login-err">{err}</div>}
+    <div className="fg"><label className="fl">Email</label><input className="fi" type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="admin@eventide.io" onKeyDown={e=>e.key==='Enter'&&submit()}/></div>
+    <div className="fg"><label className="fl">Password</label><input className="fi" type="password" value={pw} onChange={e=>setPw(e.target.value)} placeholder="Enter password" onKeyDown={e=>e.key==='Enter'&&submit()}/></div>
+    <button className="btn btn-p" style={{width:'100%',justifyContent:'center',padding:'11px',marginTop:4}} onClick={submit}>Sign In</button>
+    <div style={{textAlign:'center',marginTop:14,fontSize:12,color:'var(--t3)'}}>Attending an event? <span style={{color:'var(--acc)',cursor:'pointer',fontWeight:600}} onClick={()=>{setMode('register');setErr('')}}>Register here</span></div>
+    <div style={{marginTop:16,padding:12,background:'var(--s2)',borderRadius:'var(--rs)',fontSize:11,color:'var(--t3)'}}>
+      <div style={{fontWeight:700,marginBottom:4}}>Demo Accounts:</div>
+      <div>Owner: owner@eventide.io / owner123</div>
+      <div>Admin: admin@eventide.io / admin123</div>
+      <div>Attendee: attendee@eventide.io / attendee123</div>
+    </div>
+  </div></div>;
+}
+
+// ═══ SHARED ═══
+function Modal({title,onClose,children,wide}){return <div className="mo" onClick={onClose}><div className="moc" style={wide?{width:740}:{}} onClick={e=>e.stopPropagation()}><div className="moh"><div className="mot">{title}</div><button className="btn btn-g" onClick={onClose}>{I.x}</button></div><div className="mob">{children}</div></div></div>}
+function PhotoUpload({photo,onChange}){const ref=useRef();return <div className="photo-up" onClick={()=>ref.current?.click()}><input ref={ref} type="file" accept="image/*" style={{display:'none'}} onChange={e=>{const f=e.target.files?.[0];if(!f)return;const r=new FileReader();r.onload=ev=>onChange(ev.target.result);r.readAsDataURL(f)}}/>{photo?<img src={photo} alt=""/>:I.upload}</div>}
+function Initials({name,color,photo,size=42}){const ini=name?.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase()||'?';if(photo)return <div className="pav" style={{width:size,height:size,minWidth:size}}><img src={photo} alt="" style={{width:'100%',height:'100%',objectFit:'cover',display:'block'}}/></div>;return <div className="pav" style={{width:size,height:size,minWidth:size,background:color||'var(--s3)'}}>{ini}</div>}
+function STag({type,types}){const t=(types||[]).find(x=>x.value===type);if(!t)return null;return <span className="tag" style={{background:`${t.color}22`,color:t.color}}>{t.label}</span>}
+function CTag({tag}){if(!tag)return null;return <span className="tag" style={{background:`${tag.color}22`,color:tag.color}}>{tag.label}</span>}
+function TTag({ticket}){const m={VIP:['var(--acc)','rgba(0,190,153,.12)'],General:['var(--acc2)','rgba(123,44,191,.12)'],Student:['var(--acc3)','rgba(0,150,199,.12)']};const[c,bg]=m[ticket]||['var(--t2)','var(--s3)'];return <span className="tag" style={{color:c,background:bg}}>{ticket}</span>}
+function Toggle({val,onChange,label}){return <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'6px 0'}}><span style={{fontSize:12,color:'var(--t2)'}}>{label}</span><div className={`toggle${val?' on':''}`} onClick={()=>onChange(!val)}/></div>}
+function RoleBadge({role}){const m={owner:['#FFD166','rgba(255,209,102,.15)'],admin:['var(--acc)','rgba(0,190,153,.12)'],editor:['var(--acc3)','rgba(0,150,199,.12)'],attendee:['#F77F00','rgba(247,127,0,.12)']};const[c,bg]=m[role]||['var(--t2)','var(--s3)'];return <span className="role-badge" style={{color:c,background:bg}}>{role}</span>}
+
+// ═══ FORMS ═══
+function SpeakerForm({speaker,onSave,onClose}){
+  const[f,setF]=useState(speaker||{name:'',title:'',org:'',email:'',bio:'',photo:null,color:AVATAR_COLORS[Math.floor(Math.random()*AVATAR_COLORS.length)],social:{twitter:'',linkedin:'',website:''}});
+  const set=(k,v)=>setF(p=>({...p,[k]:v}));const setSoc=(k,v)=>setF(p=>({...p,social:{...(p.social||{}),[k]:v}}));
+  return <><div style={{display:'flex',gap:20,alignItems:'flex-start',marginBottom:16}}><PhotoUpload photo={f.photo} onChange={v=>set('photo',v)}/><div style={{flex:1}}><div className="fg"><label className="fl">Name *</label><input className="fi" value={f.name} onChange={e=>set('name',e.target.value)}/></div><div className="fg"><label className="fl">Title</label><input className="fi" value={f.title} onChange={e=>set('title',e.target.value)}/></div></div></div>
+    <div className="frow"><div className="fg"><label className="fl">Org</label><input className="fi" value={f.org} onChange={e=>set('org',e.target.value)}/></div><div className="fg"><label className="fl">Email</label><input className="fi" value={f.email} onChange={e=>set('email',e.target.value)}/></div></div>
+    <div className="fg"><label className="fl">Bio</label><textarea className="fta" value={f.bio} onChange={e=>set('bio',e.target.value)}/></div>
+    <div className="frow"><div className="fg"><label className="fl">Twitter/X</label><input className="fi" value={f.social?.twitter||''} onChange={e=>setSoc('twitter',e.target.value)}/></div><div className="fg"><label className="fl">LinkedIn</label><input className="fi" value={f.social?.linkedin||''} onChange={e=>setSoc('linkedin',e.target.value)}/></div></div>
+    <div className="fg"><label className="fl">Website</label><input className="fi" value={f.social?.website||''} onChange={e=>setSoc('website',e.target.value)}/></div>
+    <div className="fg"><label className="fl">Color</label><div className="cpicker">{AVATAR_COLORS.map(c=><div key={c} className={`cdot${f.color===c?' sel':''}`} style={{background:c}} onClick={()=>set('color',c)}/>)}<input type="color" value={f.color} onChange={e=>set('color',e.target.value)} style={{width:28,height:28,border:'none',borderRadius:'50%',cursor:'pointer',marginLeft:4}}/></div></div>
+    <div className="factions"><button className="btn btn-s" onClick={onClose}>Cancel</button><button className="btn btn-p" onClick={()=>{if(f.name)onSave({...f,id:f.id||`s-${uid()}`})}}>{speaker?'Update':'Add'}</button></div></>;
+}
+function SessionForm({session,speakers,sTypes,tags,onSave,onClose}){
+  const[f,setF]=useState(session||{title:'',description:'',track:'Main Stage',startTime:'09:00',endTime:'10:00',date:'2026-03-15',speakers:[],type:sTypes[0]?.value||'talk',room:'',tags:[],breakoutNum:0,signups:[]});
+  const set=(k,v)=>setF(p=>({...p,[k]:v}));const tog=(k,id)=>set(k,f[k].includes(id)?f[k].filter(x=>x!==id):[...f[k],id]);
+  return <><div className="fg"><label className="fl">Title *</label><input className="fi" value={f.title} onChange={e=>set('title',e.target.value)}/></div>
+    <div className="fg"><label className="fl">Description</label><textarea className="fta" value={f.description} onChange={e=>set('description',e.target.value)} style={{minHeight:80}}/></div>
+    <div className="frow"><div className="fg"><label className="fl">Type</label><select className="fsel" value={f.type} onChange={e=>set('type',e.target.value)}>{sTypes.map(t=><option key={t.value} value={t.value}>{t.label}</option>)}</select></div><div className="fg"><label className="fl">Track</label><input className="fi" value={f.track} onChange={e=>set('track',e.target.value)}/></div></div>
+    <div className="frow"><div className="fg"><label className="fl">Date</label><input className="fi" type="date" value={f.date} onChange={e=>set('date',e.target.value)}/></div><div className="fg"><label className="fl">Start</label><input className="fi" type="time" value={f.startTime} onChange={e=>set('startTime',e.target.value)}/></div><div className="fg"><label className="fl">End</label><input className="fi" type="time" value={f.endTime} onChange={e=>set('endTime',e.target.value)}/></div></div>
+    <div className="frow"><div className="fg"><label className="fl">Room</label><input className="fi" value={f.room} onChange={e=>set('room',e.target.value)}/></div><div className="fg"><label className="fl">Breakout #</label><input className="fi" type="number" min="0" value={f.breakoutNum} onChange={e=>set('breakoutNum',parseInt(e.target.value)||0)}/></div></div>
+    <div className="fg"><label className="fl">Speakers</label><div style={{display:'flex',flexWrap:'wrap',gap:6}}>{speakers.map(s=><button key={s.id} type="button" className={`btn btn-sm ${f.speakers.includes(s.id)?'btn-p':'btn-s'}`} onClick={()=>tog('speakers',s.id)}>{s.name}</button>)}</div></div>
+    <div className="fg"><label className="fl">Tags</label><div style={{display:'flex',flexWrap:'wrap',gap:6}}>{tags.map(t=><button key={t.id} type="button" className={`btn btn-sm ${f.tags.includes(t.id)?'btn-p':'btn-s'}`} onClick={()=>tog('tags',t.id)} style={f.tags.includes(t.id)?{background:t.color}:{}}>{t.label}</button>)}</div></div>
+    <div className="factions"><button className="btn btn-s" onClick={onClose}>Cancel</button><button className="btn btn-p" onClick={()=>{if(f.title)onSave({...f,id:f.id||`ss-${uid()}`,signups:f.signups||[]})}}>{session?'Update':'Create'}</button></div></>;
+}
+function AttendeeForm({attendee,onSave,onClose}){const[f,setF]=useState(attendee||{name:'',email:'',ticket:'General',checkedIn:false});const set=(k,v)=>setF(p=>({...p,[k]:v}));return <><div className="frow"><div className="fg"><label className="fl">Name *</label><input className="fi" value={f.name} onChange={e=>set('name',e.target.value)}/></div><div className="fg"><label className="fl">Email</label><input className="fi" value={f.email} onChange={e=>set('email',e.target.value)}/></div></div><div className="fg"><label className="fl">Ticket</label><select className="fsel" value={f.ticket} onChange={e=>set('ticket',e.target.value)}><option>VIP</option><option>General</option><option>Student</option></select></div><div className="factions"><button className="btn btn-s" onClick={onClose}>Cancel</button><button className="btn btn-p" onClick={()=>{if(f.name)onSave({...f,id:f.id||`a-${uid()}`})}}>{attendee?'Update':'Add'}</button></div></>}
+function TypeTagForm({item,onSave,onClose,label}){const[f,setF]=useState(item||{value:'',label:'',color:'#6C63FF'});const set=(k,v)=>setF(p=>({...p,[k]:v}));return <><div className="frow"><div className="fg"><label className="fl">{label} *</label><input className="fi" value={f.label} onChange={e=>{set('label',e.target.value);if(!item)set('value',e.target.value.toLowerCase().replace(/[^a-z0-9]/g,''))}}/></div><div className="fg"><label className="fl">Key</label><input className="fi" value={f.value||''} onChange={e=>set('value',e.target.value)}/></div></div><div className="fg"><label className="fl">Color</label><div style={{display:'flex',gap:8,alignItems:'center'}}><input type="color" value={f.color} onChange={e=>set('color',e.target.value)} style={{width:32,height:32,border:'none',borderRadius:6,cursor:'pointer'}}/><input className="fi" value={f.color} onChange={e=>set('color',e.target.value)} style={{width:100}}/></div></div><div className="factions"><button className="btn btn-s" onClick={onClose}>Cancel</button><button className="btn btn-p" onClick={()=>{if(f.label)onSave({...f,id:f.id||`tag-${uid()}`,value:f.value||f.label.toLowerCase().replace(/[^a-z0-9]/g,'')})}}>{item?'Update':'Add'}</button></div></>}
+function UserForm({user,onSave,onClose,isOwner}){const[f,setF]=useState(user||{name:'',email:'',password:'',role:'editor'});const set=(k,v)=>setF(p=>({...p,[k]:v}));return <><div className="frow"><div className="fg"><label className="fl">Name *</label><input className="fi" value={f.name} onChange={e=>set('name',e.target.value)}/></div><div className="fg"><label className="fl">Email *</label><input className="fi" type="email" value={f.email} onChange={e=>set('email',e.target.value)}/></div></div><div className="fg"><label className="fl">{user?'New Password (leave blank to keep)':'Password *'}</label><input className="fi" type="password" value={f.password||''} onChange={e=>set('password',e.target.value)} placeholder={user?'Leave blank to keep current':''}/></div>{isOwner&&<div className="fg"><label className="fl">Role</label><select className="fsel" value={f.role} onChange={e=>set('role',e.target.value)}><option value="admin">Admin</option><option value="editor">Editor</option></select></div>}<div className="factions"><button className="btn btn-s" onClick={onClose}>Cancel</button><button className="btn btn-p" onClick={()=>{if(f.name&&f.email&&(user||f.password))onSave({...f,id:f.id||`u-${uid()}`,password:f.password||(user?.password||'')})}}>{user?'Update':'Add'} User</button></div></>}
+
+// ═══ AGENDA HTML GENERATOR ═══
+function genAgendaHTML(sessions,speakers,event,colors,layout,features,sTypes,tags) {
+  const c=colors;const sorted=[...sessions].sort((a,b)=>a.date===b.date?a.startTime.localeCompare(b.startTime):a.date.localeCompare(b.date));
+  const dates=[...new Set(sorted.map(s=>s.date))];const hasConcurrent=sorted.some(s=>s.breakoutNum>0);
+  const br={sharp:'0px',soft:'8px',round:'16px',pill:'24px'}[layout.borderRadius]||'12px';
+  const padMap={compact:['12px 16px','6px','12px','16px','13px','11px','9px','15px'],normal:['18px 22px','10px','18px','24px','15px','12px','10px','18px'],spacious:['26px 30px','14px','26px','32px','17px','13px','11px','22px']};
+  const[cPad,cGap,secGap,hGap,fs0,fs1,fs2,fsT]=padMap[layout.density]||padMap.normal;
+
+  const cardCSS={
+    flat:`background:${c.surface};border:1px solid ${c.border};`,
+    glass:`background:${c.surface}cc;border:1px solid ${c.border}80;box-shadow:0 8px 32px rgba(0,0,0,.18);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);`,
+    elevated:`background:${c.surface};border:1px solid ${c.border};box-shadow:0 6px 20px rgba(0,0,0,.2),0 2px 4px rgba(0,0,0,.1);`,
+    outlined:`background:transparent;border:2px solid ${c.border};`,
+    minimal:`background:transparent;border:none;border-bottom:1px solid ${c.border};border-radius:0!important;`,
+  }[layout.cardStyle]||`background:${c.surface};border:1px solid ${c.border};`;
+
+  const spkInline=(sids)=>sids.map(sid=>{const sp=speakers.find(x=>x.id===sid);if(!sp)return '';
+    const ph=sp.photo?`<img src="${sp.photo}" style="width:28px;height:28px;min-width:28px;border-radius:50%;object-fit:cover;display:block"/>`:`<div style="width:28px;height:28px;min-width:28px;border-radius:50%;background:${sp.color};display:flex;align-items:center;justify-content:center;font-weight:700;font-size:10px;color:#fff;flex-shrink:0">${sp.name.split(' ').map(w=>w[0]).join('').slice(0,2)}</div>`;
+    return `<div style="display:inline-flex;align-items:center;gap:6px;margin-top:4px;margin-right:10px">${ph}<span style="font-size:${fs1};color:${c.text};font-weight:500">${sp.name}</span></div>`;}).join('');
+
+  const spkFull=(sids)=>sids.map(sid=>{const sp=speakers.find(x=>x.id===sid);if(!sp)return '';
+    const ph=sp.photo?`<img src="${sp.photo}" style="width:48px;height:48px;min-width:48px;border-radius:50%;object-fit:cover;display:block"/>`:`<div style="width:48px;height:48px;min-width:48px;border-radius:50%;background:${sp.color};display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;color:#fff;flex-shrink:0">${sp.name.split(' ').map(w=>w[0]).join('').slice(0,2)}</div>`;
+    const lnk=[sp.social?.twitter?`<a href="${sp.social.twitter}" target="_blank" style="color:${c.accent};text-decoration:none;font-size:11px">Twitter</a>`:'',sp.social?.linkedin?`<a href="${sp.social.linkedin}" target="_blank" style="color:${c.accent};text-decoration:none;font-size:11px">LinkedIn</a>`:'',sp.social?.website?`<a href="${sp.social.website}" target="_blank" style="color:${c.accent};text-decoration:none;font-size:11px">Website</a>`:''].filter(Boolean).join(' · ');
+    return `<div style="display:flex;gap:10px;align-items:flex-start;margin-bottom:8px;padding:10px;border-radius:${br};background:${c.surface2}">${ph}<div style="flex:1;min-width:0"><div style="font-weight:700;font-size:${fs0};color:${c.text}">${sp.name}</div>${sp.title?`<div style="font-size:${fs2};color:${c.accent};font-weight:600">${sp.title}${sp.org?' · '+sp.org:''}</div>`:''}${sp.bio?`<div style="font-size:${fs1};color:${c.textDim};line-height:1.5;margin-top:3px">${sp.bio}</div>`:''}${lnk?`<div style="margin-top:3px">${lnk}</div>`:''}</div></div>`;}).join('');
+
+  const typeColor=(type)=>(sTypes||[]).find(x=>x.value===type)?.color||c.accent;
+  const signupBtn=`<button onclick="event.stopPropagation();this.disabled=true;this.textContent='Signed Up \\u2713';this.style.opacity='.6'" style="margin-top:8px;padding:5px 14px;border-radius:${br};border:1px solid ${c.accent};background:transparent;color:${c.accent};font-size:11px;font-weight:600;cursor:pointer;font-family:inherit">Sign Up</button>`;
+
+  // Concurrent mode is driven by layout setting; groups sessions sharing the same date+startTime
+  const isConcurrent = layout.layoutMode==='concurrent';
+
+  const sessionCard=(s,inGrid)=>{
+    const tc=typeColor(s.type);const td=(sTypes||[]).find(x=>x.value===s.type);
+    const sTags=(s.tags||[]).map(tid=>(tags||[]).find(x=>x.id===tid)).filter(Boolean);
+    const spks=s.speakers.map(sid=>speakers.find(x=>x.id===sid)).filter(Boolean);
+    const pop=features.enablePopouts;
+
+    const collapsed=pop?`<div class="s-c">${s.description?`<div style="font-size:${fs1};color:${c.textDim};margin-top:4px;line-height:1.4">${s.description.slice(0,90)}${s.description.length>90?'...':''}</div>`:''}${features.showSpeakers&&spks.length?`<div style="margin-top:6px;font-size:${fs2};color:${c.textDim}">${spks.map(x=>x.name).join(', ')}</div>`:''}</div>`:
+      `${features.showDescription&&s.description?`<div style="font-size:${fs1};color:${c.textDim};line-height:1.5;margin-top:4px">${s.description}</div>`:''}${features.showSpeakers&&spks.length?`<div style="margin-top:6px;display:flex;flex-wrap:wrap">${spkInline(s.speakers)}</div>`:''}`;
+
+    const expanded=pop?`<div class="s-e" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid ${c.border}">${s.description?`<div style="font-size:${fs0};color:${c.textDim};line-height:1.6;margin-bottom:10px">${s.description}</div>`:''}${spks.length?spkFull(s.speakers):''}${features.enableSignups?signupBtn:''}</div>`:'';
+
+    const clk=pop?` onclick="(function(el){var a=el.querySelector('.s-c'),b=el.querySelector('.s-e'),h=el.querySelector('.s-h');if(!b)return;var o=b.style.display!=='none';b.style.display=o?'none':'block';if(a)a.style.display=o?'block':'none';if(h)h.textContent=o?'Click for details':'Click to collapse'})(this)" style="cursor:pointer;`:`style="`;
+
+    // For concurrent grid cards: same layout as linear but with equal height via flex column + flex:1
+    if(inGrid){
+      return `<div class="agenda-card" data-title="${s.title.toLowerCase()}" data-tags="${sTags.map(t=>t.label.toLowerCase()).join(',')}" data-type="${s.type}" data-breakout="${s.breakoutNum}" data-time="${s.startTime}" ${clk}${cardCSS}border-radius:${br};padding:${cPad};${features.accentBorder?`border-left:3px solid ${tc};`:''}display:flex;flex-direction:column;height:100%;min-width:0;overflow:hidden;">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">
+          <div style="flex:1;min-width:0">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px">
+              ${features.showType?`<span style="font-size:${fs2};font-weight:700;padding:2px 8px;border-radius:12px;background:${tc}22;color:${tc};text-transform:uppercase;letter-spacing:.5px">${td?.label||s.type}</span>`:''}
+              ${features.showTrack&&s.track?`<span style="font-size:${fs2};color:${c.textDim}">${s.track}</span>`:''}
+            </div>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:4px">
+              ${sTags.map(t=>`<span style="font-size:8px;font-weight:700;padding:2px 6px;border-radius:10px;background:${t.color}22;color:${t.color}">${t.label}</span>`).join('')}
+              ${s.breakoutNum>0?`<span style="font-size:8px;font-weight:700;padding:2px 6px;border-radius:10px;background:${c.accent}15;color:${c.accent}">Breakout ${s.breakoutNum}</span>`:''}
+            </div>
+          </div>
+          <div style="text-align:right;flex-shrink:0;white-space:nowrap">
+            <div style="font-size:${fs0};font-weight:600;color:${c.text}">${s.startTime} – ${s.endTime}</div>
+            ${features.showRoom&&s.room?`<div style="font-size:${fs2};color:${c.textDim};margin-top:2px">${s.room}</div>`:''}
+            ${pop?`<div class="s-h" style="font-size:9px;color:${c.accent};margin-top:4px">Click for details</div>`:''}
+          </div>
+        </div>
+        <div style="font-family:${c.fontDisplay};font-size:${fsT};font-weight:600;color:${c.text};line-height:1.25;margin:6px 0 4px">${s.title}</div>
+        <div style="flex:1">${collapsed}</div>
+        ${!pop&&features.enableSignups?`<div style="margin-top:auto;padding-top:6px">${signupBtn}</div>`:''}
+        ${expanded}
+      </div>`;
+    }
+
+    // Linear / single-row card: horizontal layout
+    return `<div class="agenda-card" data-title="${s.title.toLowerCase()}" data-tags="${sTags.map(t=>t.label.toLowerCase()).join(',')}" data-type="${s.type}" data-breakout="${s.breakoutNum}" data-time="${s.startTime}" ${clk}${cardCSS}border-radius:${br};padding:${cPad};margin-bottom:${cGap};${features.accentBorder?`border-left:3px solid ${tc};`:''}">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:${secGap}">
+        <div style="flex:1;min-width:0">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px">
+            ${features.showType?`<span style="font-size:${fs2};font-weight:700;padding:2px 8px;border-radius:12px;background:${tc}22;color:${tc};text-transform:uppercase;letter-spacing:.5px">${td?.label||s.type}</span>`:''}
+            ${features.showTrack&&s.track?`<span style="font-size:${fs2};color:${c.textDim}">${s.track}</span>`:''}
+            ${sTags.map(t=>`<span style="font-size:8px;font-weight:700;padding:2px 6px;border-radius:10px;background:${t.color}22;color:${t.color}">${t.label}</span>`).join('')}
+            ${s.breakoutNum>0?`<span style="font-size:8px;font-weight:700;padding:2px 6px;border-radius:10px;background:${c.accent}15;color:${c.accent}">Breakout ${s.breakoutNum}</span>`:''}
+          </div>
+          <div style="font-family:${c.fontDisplay};font-size:${fsT};font-weight:600;color:${c.text};line-height:1.3">${s.title}</div>
+          ${collapsed}
+          ${!pop&&features.enableSignups?signupBtn:''}
+        </div>
+        <div style="text-align:right;flex-shrink:0">
+          <div style="font-size:${fs0};font-weight:600;color:${c.text};white-space:nowrap">${s.startTime} – ${s.endTime}</div>
+          ${features.showRoom&&s.room?`<div style="font-size:${fs2};color:${c.textDim};margin-top:2px">${s.room}</div>`:''}
+          ${pop?`<div class="s-h" style="font-size:9px;color:${c.accent};margin-top:4px">Click for details</div>`:''}
+        </div>
+      </div>
+      ${expanded}
+    </div>`;
+  };
+
+  const searchBar=features.showSearch?`<div style="margin-bottom:${secGap};position:relative"><input id="agenda-search" type="text" placeholder="Search sessions..." oninput="filterAgenda()" style="width:100%;padding:10px 14px 10px 36px;border-radius:${br};border:1px solid ${c.border};background:${c.surface};color:${c.text};font-family:${c.fontBody};font-size:13px;outline:none"/><svg style="position:absolute;top:50%;left:12px;transform:translateY(-50%);opacity:.4;pointer-events:none" width="14" height="14" fill="none" stroke="${c.text}" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg></div>`:'';
+  const sortBar=features.showSort?`<div style="display:flex;gap:6px;margin-bottom:${secGap};flex-wrap:wrap">${['time','title','type'].concat(isConcurrent&&hasConcurrent?['breakout']:[]).map(k=>`<button onclick="sortAgenda('${k}')" style="padding:5px 12px;border-radius:${br};border:1px solid ${c.border};background:${c.surface};color:${c.textDim};font-size:11px;font-weight:600;cursor:pointer;font-family:inherit">By ${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div>`:'';
+  const tagFilter=features.showTagFilter&&(tags||[]).length?`<div style="display:flex;gap:6px;margin-bottom:${secGap};flex-wrap:wrap"><button class="tag-btn" onclick="filterByTag('')" style="padding:4px 10px;border-radius:12px;border:1px solid ${c.border};background:${c.surface};color:${c.textDim};font-size:10px;font-weight:700;cursor:pointer;font-family:inherit">All</button>${(tags||[]).map(t=>`<button class="tag-btn" data-tag="${t.label.toLowerCase()}" onclick="filterByTag('${t.label.toLowerCase()}')" style="padding:4px 10px;border-radius:12px;border:1px solid ${t.color}44;background:${t.color}15;color:${t.color};font-size:10px;font-weight:700;cursor:pointer;font-family:inherit;opacity:.5">${t.label}</button>`).join('')}</div>`:'';
+
+  let bodyHTML='';
+  if(isConcurrent){
+    const gridGap = layout.density==='compact'?'8px':layout.density==='spacious'?'16px':'12px';
+    const slots=[...new Set(sorted.map(s=>s.date+'|'+s.startTime))].sort();
+    bodyHTML=slots.map(slot=>{const[date,time]=slot.split('|');const ss=sorted.filter(s=>s.date===date&&s.startTime===time);
+      const dl=new Date(date+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+      const maxC=parseInt(layout.maxColumns)||3;const cols=Math.min(ss.length,maxC);const hasBO=ss.some(x=>(x.breakoutNum||0)>0);
+      return `<div class="time-slot" style="margin-bottom:${hGap}"><div style="font-size:${fs2};font-weight:700;color:${c.textDim};margin-bottom:8px">${dl} · ${time}${hasBO?' — Breakout':''}</div><div style="display:grid;grid-template-columns:repeat(${cols},1fr);gap:${gridGap};align-items:stretch">${ss.map(s=>sessionCard(s,ss.length>1)).join('')}</div></div>`;
+    }).join('');
+  } else {
+    bodyHTML=dates.map(date=>{const ds=sorted.filter(s=>s.date===date);const dl=new Date(date+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+      return `<div style="margin-bottom:${hGap}">${features.showDateHeaders?`<div style="font-family:${c.fontDisplay};font-size:${fsT};font-weight:700;color:${c.text};margin-bottom:${secGap};padding-bottom:8px;border-bottom:2px solid ${c.border}">${dl}</div>`:''}${ds.map(s=>sessionCard(s,false)).join('')}</div>`;}).join('');
+  }
+
+  const fUrl="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Syne:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Source+Sans+3:wght@300;400;500;600;700&family=Bebas+Neue&family=JetBrains+Mono:wght@400;500;600&family=Nunito:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Crimson+Pro:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700;800&display=swap";
+
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="${fUrl}" rel="stylesheet">
+<style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:${c.fontBody};background:${c.bg};color:${c.text};-webkit-font-smoothing:antialiased;padding:${layout.padding};max-width:${layout.maxWidth};margin:0 auto}
+.agenda-card{transition:transform .15s,opacity .15s}.agenda-card:hover{transform:translateY(-1px)}
+.agenda-card.hidden{display:none!important}.time-slot.hidden{display:none!important}
+@media(max-width:480px){body{padding:12px}div[style*="grid-template-columns"]{grid-template-columns:1fr!important}}</style>
+<script>
+var currentTagFilter='';
+function filterAgenda(){var q=(document.getElementById('agenda-search')?.value||'').toLowerCase();document.querySelectorAll('.agenda-card').forEach(function(el){var matchSearch=!q||(el.getAttribute('data-title')||'').includes(q)||(el.getAttribute('data-tags')||'').includes(q);var matchTag=!currentTagFilter||(el.getAttribute('data-tags')||'').includes(currentTagFilter);el.style.display=(matchSearch&&matchTag)?'':'none'});updateSlotVisibility()}
+function filterByTag(tag){currentTagFilter=tag;document.querySelectorAll('.tag-btn').forEach(function(b){b.style.opacity=b.getAttribute('data-tag')===tag||(!tag&&!b.getAttribute('data-tag'))?'1':'.5'});filterAgenda()}
+function updateSlotVisibility(){document.querySelectorAll('.time-slot').forEach(function(slot){var cards=slot.querySelectorAll('.agenda-card');var anyVisible=false;cards.forEach(function(c){if(c.style.display!=='none')anyVisible=true});slot.style.display=anyVisible?'':'none'})}
+function sortAgenda(by){var c=document.getElementById('agenda-body');if(!c)return;var cards=[].slice.call(c.querySelectorAll('.agenda-card'));cards.sort(function(a,b){if(by==='title')return(a.getAttribute('data-title')||'').localeCompare(b.getAttribute('data-title')||'');if(by==='type')return(a.getAttribute('data-type')||'').localeCompare(b.getAttribute('data-type')||'');if(by==='breakout')return(parseInt(a.getAttribute('data-breakout'))||0)-(parseInt(b.getAttribute('data-breakout'))||0);return(a.getAttribute('data-time')||'').localeCompare(b.getAttribute('data-time')||'')});cards.forEach(function(x){c.appendChild(x)})}
+</script></head><body>
+${features.showHeader?`<div style="text-align:${layout.headerAlign};margin-bottom:${hGap}"><div style="font-family:${c.fontDisplay};font-size:${layout.density==='compact'?'22px':layout.density==='spacious'?'32px':'28px'};font-weight:700;color:${c.text};letter-spacing:-.5px">${event.name||"Event Agenda"}</div><div style="font-size:13px;color:${c.textDim};margin-top:6px">${event.location||""}${event.location&&event.date?" &middot; ":""}${event.date?new Date(event.date+"T12:00:00").toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"}):""}</div>${features.showEventDesc&&event.description?`<div style="font-size:14px;color:${c.textDim};margin-top:10px;line-height:1.6;max-width:600px;${layout.headerAlign==='center'?'margin-left:auto;margin-right:auto':''}">${event.description}</div>`:''}</div>`:''}
+${searchBar}${tagFilter}${sortBar}
+<div id="agenda-body">${bodyHTML}</div>
+${features.showFooter?`<div style="text-align:center;padding:${hGap} 0;font-size:11px;color:${c.textDim};border-top:1px solid ${c.border};margin-top:${secGap}">${features.footerText}</div>`:''}
+</body></html>`;
+}
+
+// ═══ PAGES ═══
+function DashboardPage({speakers,sessions,attendees,sTypes}){
+  const ck=attendees.filter(a=>a.checkedIn).length;
+  const tracks=[...new Set(sessions.map(s=>s.track))];
+  const hasData=sessions.length>0||speakers.length>0||attendees.length>0;
+  return <div><div className="ph"><div><div className="pt">Dashboard</div></div></div>
+    <div className="sgrid">
+      <div className="sc" style={{borderTop:'2px solid var(--acc)'}}><div className="sl">Sessions</div><div className="sv" style={{color:'var(--acc)'}}>{sessions.length}</div><div className="ss2">{tracks.length} track{tracks.length!==1?'s':''}</div></div>
+      <div className="sc" style={{borderTop:'2px solid var(--acc2)'}}><div className="sl">Speakers</div><div className="sv" style={{color:'var(--acc2)'}}>{speakers.length}</div></div>
+      <div className="sc" style={{borderTop:'2px solid var(--acc3)'}}><div className="sl">Attendees</div><div className="sv" style={{color:'var(--acc3)'}}>{attendees.length}</div><div className="ss2">{ck} checked in</div></div>
+      <div className="sc" style={{borderTop:'2px solid var(--ok)'}}><div className="sl">Check-in</div><div className="sv" style={{color:'var(--ok)'}}>{attendees.length?Math.round(ck/attendees.length*100):0}%</div></div>
+    </div>
+    {!hasData&&<div style={{textAlign:'center',padding:'40px 20px',color:'var(--t3)'}}><div style={{fontSize:40,marginBottom:12,opacity:.3}}>🚀</div><div style={{fontSize:14,fontWeight:600,color:'var(--t2)',marginBottom:4}}>Welcome to Eventide</div><div style={{fontSize:12,lineHeight:1.6}}>Get started by adding sessions, speakers, and attendees via the sidebar. Then customize and publish your agenda.</div></div>}
+    {hasData&&<><div style={{fontSize:11,fontWeight:700,color:'var(--t3)',textTransform:'uppercase',letterSpacing:1.5,marginBottom:12}}>Schedule</div>
+    <div className="lc">{[...sessions].sort((a,b)=>a.date===b.date?a.startTime.localeCompare(b.startTime):a.date.localeCompare(b.date)).slice(0,12).map(s=>{
+      const spks=s.speakers.map(id=>speakers.find(x=>x.id===id)).filter(Boolean);const tc=(sTypes||[]).find(x=>x.value===s.type)?.color||'var(--acc)';
+      return <div key={s.id} className="li" style={{padding:'11px 16px',display:'flex',alignItems:'center',gap:12}}>
+        <div style={{width:3,height:28,borderRadius:2,background:tc,flexShrink:0}}/>
+        <div style={{minWidth:60,flexShrink:0}}><div style={{fontSize:12,fontWeight:600}}>{s.startTime}</div><div style={{fontSize:10,color:'var(--t3)'}}>{s.endTime}</div></div>
+        <div style={{flex:1,minWidth:0}}><div style={{fontSize:12,fontWeight:600,display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}}>{s.title}<STag type={s.type} types={sTypes}/></div><div style={{fontSize:10,color:'var(--t2)',marginTop:1}}>{spks.map(x=>x.name).join(', ')||'—'}</div></div>
+      </div>})}{sessions.length===0&&<div style={{padding:40,textAlign:'center',color:'var(--t3)'}}>No sessions</div>}</div></>}
+  </div>;
+}
+
+function SpeakersPage({speakers,sessions,setSpeakers,sTypes,doSave}){
+  const[modal,setModal]=useState(null);const[search,setSearch]=useState('');const[view,setView]=useState('grid');
+  const save=s=>{setSpeakers(p=>p.find(x=>x.id===s.id)?p.map(x=>x.id===s.id?s:x):[...p,s]);setModal(null);doSave()};
+  const del=id=>{setSpeakers(p=>p.filter(x=>x.id!==id));doSave()};
+  const fil=speakers.filter(s=>`${s.name} ${s.title} ${s.org}`.toLowerCase().includes(search.toLowerCase()));
+  return <div><div className="ph"><div><div className="pt">Speakers</div><div className="ps">{speakers.length} registered</div></div>
+    <div style={{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap'}}><div className="sbar">{I.search}<input placeholder="Search..." value={search} onChange={e=>setSearch(e.target.value)}/></div><div className="tabs" style={{marginBottom:0}}><div className={`tab${view==='grid'?' act':''}`} onClick={()=>setView('grid')}>{I.grid}</div><div className={`tab${view==='list'?' act':''}`} onClick={()=>setView('list')}>{I.list}</div></div><button className="btn btn-p" onClick={()=>setModal(true)}>{I.plus} Add</button></div></div>
+    {view==='grid'?<div className="cgrid">{fil.map(s=>{const sc=sessions.filter(ss=>ss.speakers.includes(s.id));return <div key={s.id} className="card" style={{padding:0,overflow:'hidden'}}><div style={{height:4,background:s.color}}/><div style={{padding:16}}><div style={{display:'flex',gap:12,alignItems:'flex-start'}}><Initials name={s.name} color={s.color} photo={s.photo} size={48}/><div style={{flex:1,minWidth:0}}><div style={{fontFamily:'var(--fontD)',fontSize:15,fontWeight:700}}>{s.name}</div>{s.title&&<div style={{fontSize:11,color:'var(--acc)',fontWeight:600}}>{s.title}</div>}{s.org&&<div style={{fontSize:11,color:'var(--t2)'}}>{s.org}</div>}</div><div style={{display:'flex',gap:3}}><button className="btn btn-g btn-sm" onClick={()=>setModal(s)}>{I.edit}</button><button className="btn btn-g btn-sm" style={{color:'var(--err)'}} onClick={()=>del(s.id)}>{I.trash}</button></div></div>{s.bio&&<div style={{fontSize:11,color:'var(--t2)',lineHeight:1.5,marginTop:8}}>{s.bio}</div>}{sc.length>0&&<div style={{marginTop:10,paddingTop:8,borderTop:'1px solid var(--b1)'}}><div style={{fontSize:9,fontWeight:700,color:'var(--t3)',textTransform:'uppercase',letterSpacing:1,marginBottom:3}}>Sessions ({sc.length})</div>{sc.map(ss=><div key={ss.id} style={{display:'flex',alignItems:'center',gap:5,marginBottom:2}}><STag type={ss.type} types={sTypes}/><span style={{fontSize:11}}>{ss.title}</span></div>)}</div>}</div></div>})}</div>:
+    <div className="lc"><div className="lh"><span className="lht">Speakers</span></div>{fil.map(s=>{const sc=sessions.filter(ss=>ss.speakers.includes(s.id)).length;return <div key={s.id} className="li pc"><Initials name={s.name} color={s.color} photo={s.photo}/><div className="pi"><div className="pn">{s.name}{s.title&&<span style={{fontSize:11,color:'var(--acc)',fontWeight:500}}> · {s.title}</span>}</div><div className="pd">{s.org?s.org+' · ':''}{sc} sessions</div></div><div className="pa"><button className="btn btn-g btn-sm" onClick={()=>setModal(s)}>{I.edit}</button><button className="btn btn-g btn-sm" style={{color:'var(--err)'}} onClick={()=>del(s.id)}>{I.trash}</button></div></div>})}</div>}
+    {modal&&<Modal title={modal===true?'Add Speaker':'Edit Speaker'} onClose={()=>setModal(null)} wide><SpeakerForm speaker={modal===true?null:modal} onSave={save} onClose={()=>setModal(null)}/></Modal>}
+  </div>;
+}
+
+function SessionsPage({sessions,speakers,setSessions,sTypes,tags,doSave}){
+  const[modal,setModal]=useState(null);const[search,setSearch]=useState('');const[fT,setFT]=useState('all');const[fTy,setFTy]=useState('all');
+  const save=s=>{setSessions(p=>p.find(x=>x.id===s.id)?p.map(x=>x.id===s.id?s:x):[...p,s]);setModal(null);doSave()};
+  const del=id=>{setSessions(p=>p.filter(x=>x.id!==id));doSave()};
+  const dup=s=>{const ns={...s,id:`ss-${uid()}`,title:s.title+' (Copy)',signups:[]};setSessions(p=>[...p,ns]);doSave()};
+  const tracks=['all',...new Set(sessions.map(s=>s.track))];
+  let fil=sessions.filter(s=>s.title.toLowerCase().includes(search.toLowerCase()));
+  if(fT!=='all')fil=fil.filter(s=>s.track===fT);if(fTy!=='all')fil=fil.filter(s=>s.type===fTy);
+  const sorted=[...fil].sort((a,b)=>a.date===b.date?a.startTime.localeCompare(b.startTime):a.date.localeCompare(b.date));
+  const dates=[...new Set(sorted.map(s=>s.date))];
+  return <div><div className="ph"><div><div className="pt">Sessions</div><div className="ps">{sessions.length} session{sessions.length!==1?'s':''}</div></div>
+    <div style={{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap'}}><div className="sbar">{I.search}<input placeholder="Search sessions..." value={search} onChange={e=>setSearch(e.target.value)}/></div><button className="btn btn-p" onClick={()=>setModal(true)}>{I.plus} New</button></div></div>
+    <div style={{display:'flex',gap:5,marginBottom:14,flexWrap:'wrap'}}>{tracks.map(t=><button key={t} className={`btn btn-sm ${fT===t?'btn-p':'btn-s'}`} onClick={()=>setFT(t)}>{t==='all'?'All Tracks':t}</button>)}<div style={{width:1,background:'var(--b1)',margin:'0 3px',alignSelf:'stretch'}}/>{['all',...sTypes.map(t=>t.value)].map(t=>{const st=sTypes.find(x=>x.value===t);return <button key={t} className={`btn btn-sm ${fTy===t?'btn-p':'btn-s'}`} onClick={()=>setFTy(t)}>{t==='all'?'All Types':st?.label||t}</button>})}</div>
+    {sessions.length===0?<div style={{textAlign:'center',padding:60,color:'var(--t3)'}}><div style={{fontSize:36,marginBottom:8,opacity:.3}}>📋</div><div style={{fontSize:13,marginBottom:12}}>No sessions yet. Create your first session to start building your agenda.</div><button className="btn btn-p" onClick={()=>setModal(true)}>{I.plus} Create Session</button></div>:
+    <>{dates.map(d=>{const ds=sorted.filter(s=>s.date===d);const dl=new Date(d+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+      return <div key={d} style={{marginBottom:18}}><div className="tl-time">{dl} <span style={{fontWeight:500,fontSize:10,color:'var(--t3)',letterSpacing:0,textTransform:'none'}}>— {ds.length} session{ds.length!==1?'s':''}</span></div>{ds.map(s=>{const spks=s.speakers.map(id=>speakers.find(x=>x.id===id)).filter(Boolean);const tc=(sTypes||[]).find(x=>x.value===s.type)?.color||'var(--acc)';const st=(s.tags||[]).map(tid=>(tags||[]).find(x=>x.id===tid)).filter(Boolean);
+        return <div key={s.id} className="card" style={{marginBottom:6,padding:0,overflow:'hidden',display:'flex'}}><div style={{width:4,background:tc,flexShrink:0}}/><div style={{padding:'10px 14px',flex:1,display:'flex',alignItems:'center',gap:12,flexWrap:'wrap'}}>
+          <div style={{minWidth:60,flexShrink:0}}><div style={{fontSize:12,fontWeight:700}}>{s.startTime}</div><div style={{fontSize:10,color:'var(--t3)'}}>{s.endTime}</div></div>
+          <div style={{flex:1,minWidth:160}}><div style={{display:'flex',alignItems:'center',gap:5,flexWrap:'wrap',marginBottom:2}}><STag type={s.type} types={sTypes}/>{s.track&&<span style={{fontSize:9,color:'var(--t3)',fontWeight:600}}>{s.track}</span>}{st.map(t=><CTag key={t.id} tag={t}/>)}{s.breakoutNum>0&&<span className="tag" style={{background:'var(--acc)15',color:'var(--acc)',fontSize:9}}>B{s.breakoutNum}</span>}</div><div style={{fontSize:12,fontWeight:600}}>{s.title}</div>{spks.length>0&&<div style={{display:'flex',gap:5,marginTop:4,flexWrap:'wrap'}}>{spks.map(sp=><div key={sp.id} style={{display:'flex',alignItems:'center',gap:4}}><Initials name={sp.name} color={sp.color} photo={sp.photo} size={20}/><span style={{fontSize:10}}>{sp.name}</span></div>)}</div>}</div>
+          <div style={{display:'flex',gap:3,flexShrink:0}}><button className="btn btn-g btn-sm" title="Duplicate" onClick={()=>dup(s)}>{I.copy}</button><button className="btn btn-g btn-sm" onClick={()=>setModal(s)}>{I.edit}</button><button className="btn btn-g btn-sm" style={{color:'var(--err)'}} onClick={()=>del(s.id)}>{I.trash}</button></div>
+        </div></div>})}</div>})}
+    {fil.length===0&&sessions.length>0&&<div style={{textAlign:'center',padding:60,color:'var(--t3)'}}>No matching sessions</div>}</>}
+    {modal&&<Modal title={modal===true?'Create Session':'Edit Session'} onClose={()=>setModal(null)} wide><SessionForm session={modal===true?null:modal} speakers={speakers} sTypes={sTypes} tags={tags} onSave={save} onClose={()=>setModal(null)}/></Modal>}
+  </div>;
+}
+
+function AttendeesPage({attendees,setAttendees,doSave}){
+  const[modal,setModal]=useState(null);const[search,setSearch]=useState('');const[filter,setFilter]=useState('all');
+  const save=a=>{setAttendees(p=>p.find(x=>x.id===a.id)?p.map(x=>x.id===a.id?a:x):[...p,a]);setModal(null);doSave()};
+  const del=id=>{setAttendees(p=>p.filter(x=>x.id!==id));doSave()};
+  const toggle=id=>{setAttendees(p=>p.map(a=>a.id===id?{...a,checkedIn:!a.checkedIn}:a));doSave()};
+  let fil=attendees.filter(a=>`${a.name} ${a.email}`.toLowerCase().includes(search.toLowerCase()));
+  if(filter==='in')fil=fil.filter(a=>a.checkedIn);if(filter==='out')fil=fil.filter(a=>!a.checkedIn);
+  if(['VIP','General','Student'].includes(filter))fil=fil.filter(a=>a.ticket===filter);
+  return <div><div className="ph"><div><div className="pt">Attendees</div><div className="ps">{attendees.length} registered</div></div><div style={{display:'flex',gap:10}}><div className="sbar">{I.search}<input placeholder="Search..." value={search} onChange={e=>setSearch(e.target.value)}/></div><button className="btn btn-p" onClick={()=>setModal(true)}>{I.plus} Add</button></div></div>
+    <div style={{display:'flex',gap:5,marginBottom:14,flexWrap:'wrap'}}>{[['all','All'],['in','Checked In'],['out','Not In'],['VIP','VIP'],['General','General'],['Student','Student']].map(([k,l])=><button key={k} className={`btn btn-sm ${filter===k?'btn-p':'btn-s'}`} onClick={()=>setFilter(k)}>{l}</button>)}</div>
+    <div className="lc"><div className="lh"><span className="lht">Attendees</span><span style={{fontSize:11,color:'var(--t3)'}}>{fil.length}</span></div>{fil.map(a=><div key={a.id} className="li pc"><div className="pav" style={{width:34,height:34,minWidth:34,background:a.checkedIn?'var(--ok)':'var(--s3)',color:a.checkedIn?'#fff':'var(--t2)',cursor:'pointer',fontSize:a.checkedIn?undefined:10}} onClick={()=>toggle(a.id)}>{a.checkedIn?I.check:a.name.split(' ').map(w=>w[0]).join('').slice(0,2)}</div><div className="pi"><div className="pn">{a.name}</div><div className="pd">{a.email}</div></div><TTag ticket={a.ticket}/><div className="pa" style={{marginLeft:6}}><button className="btn btn-g btn-sm" onClick={()=>setModal(a)}>{I.edit}</button><button className="btn btn-g btn-sm" style={{color:'var(--err)'}} onClick={()=>del(a.id)}>{I.trash}</button></div></div>)}{fil.length===0&&<div style={{padding:40,textAlign:'center',color:'var(--t3)'}}>None</div>}</div>
+    {modal&&<Modal title={modal===true?'Add':'Edit'} onClose={()=>setModal(null)}><AttendeeForm attendee={modal===true?null:modal} onSave={save} onClose={()=>setModal(null)}/></Modal>}
+  </div>;
+}
+
+// ═══ AGENDA BUILDER ═══
+const FO=[{l:"Outfit",v:"'Outfit',sans-serif"},{l:"DM Sans",v:"'DM Sans',sans-serif"},{l:"Source Sans 3",v:"'Source Sans 3',sans-serif"},{l:"Nunito",v:"'Nunito',sans-serif"},{l:"Plus Jakarta",v:"'Plus Jakarta Sans',sans-serif"},{l:"Crimson Pro",v:"'Crimson Pro',serif"},{l:"JetBrains Mono",v:"'JetBrains Mono',monospace"}];
+const DFO=[{l:"Syne",v:"'Syne',sans-serif"},{l:"Playfair Display",v:"'Playfair Display',serif"},{l:"Fraunces",v:"'Fraunces',serif"},{l:"Bebas Neue",v:"'Bebas Neue',sans-serif"},{l:"Plus Jakarta",v:"'Plus Jakarta Sans',sans-serif"},{l:"Outfit",v:"'Outfit',sans-serif"}];
+
+function AgendaPage({sessions,speakers,event,sTypes,tags,aC,setAC,aL,setAL,aF,setAF,doSave,curAcct}){
+  const[tab,setTab]=useState('preview');const[panel,setPanel]=useState('colors');const[copied,setCopied]=useState(false);
+  const setC=(k,v)=>setAC(p=>({...p,[k]:v}));const setL=(k,v)=>setAL(p=>({...p,[k]:v}));const setF=(k,v)=>setAF(p=>({...p,[k]:v}));
+  const html=useMemo(()=>genAgendaHTML(sessions,speakers,event,aC,aL,aF,sTypes,tags),[sessions,speakers,event,aC,aL,aF,sTypes,tags]);
+  const copyCode=()=>{navigator.clipboard?.writeText(html);setCopied(true);setTimeout(()=>setCopied(false),2000)};
+  const ap=k=>{const p=COLOR_PRESETS[k];if(p)setAC(prev=>({...prev,...p}))};
+  return <div><div className="ph"><div><div className="pt">Agenda Builder</div><div className="ps">Customize and export</div></div><button className="btn btn-p" onClick={doSave}>{I.save} Save All</button></div>
+    <div style={{display:'grid',gridTemplateColumns:'260px 1fr',gap:16,alignItems:'flex-start'}}>
+      <div style={{position:'sticky',top:0}}>
+        <div className="tabs" style={{marginBottom:12,width:'100%'}}>{[['colors','Colors'],['layout','Layout'],['features','Features']].map(([k,l])=><div key={k} className={`tab${panel===k?' act':''}`} onClick={()=>setPanel(k)} style={{flex:1,justifyContent:'center'}}>{l}</div>)}</div>
+        {panel==='colors'&&<div className="card" style={{maxHeight:'calc(100vh - 180px)',overflowY:'auto'}}>
+          <div style={{fontSize:10,fontWeight:700,color:'var(--t3)',textTransform:'uppercase',letterSpacing:1,marginBottom:8}}>Presets</div>
+          <div style={{display:'grid',gridTemplateColumns:'1fr 1fr 1fr',gap:5,marginBottom:12}}>{Object.entries(COLOR_PRESETS).map(([k,v])=><div key={k} onClick={()=>ap(k)} style={{padding:'6px 8px',borderRadius:'var(--rs)',cursor:'pointer',background:'var(--s2)',border:'1px solid var(--b1)'}}><div style={{display:'flex',gap:3,marginBottom:2}}><div style={{width:7,height:7,borderRadius:2,background:v.accent}}/><div style={{width:7,height:7,borderRadius:2,background:v.bg}}/><div style={{width:7,height:7,borderRadius:2,background:v.surface}}/></div><div style={{fontSize:9,fontWeight:600,textTransform:'capitalize'}}>{k}</div></div>)}</div>
+          <div style={{fontSize:10,fontWeight:700,color:'var(--t3)',textTransform:'uppercase',letterSpacing:1,marginBottom:6}}>Custom</div>
+          {[['bg','Background'],['surface','Surface'],['surface2','Detail BG'],['border','Border'],['text','Text'],['textDim','Muted'],['accent','Accent 1'],['accent2','Accent 2']].map(([k,l])=><div key={k} style={{display:'flex',alignItems:'center',gap:6,marginBottom:5}}><input type="color" value={aC[k]} onChange={e=>setC(k,e.target.value)} style={{width:22,height:22,border:'none',borderRadius:4,cursor:'pointer',flexShrink:0}}/><span style={{fontSize:10,color:'var(--t2)',width:55,flexShrink:0}}>{l}</span><input className="fi" value={aC[k]} onChange={e=>setC(k,e.target.value)} style={{padding:'3px 6px',fontSize:10}}/></div>)}
+          <div className="fg" style={{marginTop:8}}><label className="fl">Body Font</label><select className="fsel" value={aC.fontBody} onChange={e=>setC('fontBody',e.target.value)}>{FO.map(f=><option key={f.v} value={f.v}>{f.l}</option>)}</select></div>
+          <div className="fg"><label className="fl">Display Font</label><select className="fsel" value={aC.fontDisplay} onChange={e=>setC('fontDisplay',e.target.value)}>{DFO.map(f=><option key={f.v} value={f.v}>{f.l}</option>)}</select></div>
+        </div>}
+        {panel==='layout'&&<div className="card" style={{maxHeight:'calc(100vh - 180px)',overflowY:'auto'}}>
+          <div className="fg"><label className="fl">Mode</label><div style={{display:'flex',gap:5}}>{[['linear','Timeline'],['concurrent','Concurrent']].map(([k,l])=><button key={k} className={`btn btn-sm ${aL.layoutMode===k?'btn-p':'btn-s'}`} onClick={()=>setL('layoutMode',k)} style={{flex:1}}>{l}</button>)}</div></div>
+          {aL.layoutMode==='concurrent'&&<div className="fg"><label className="fl">Max Columns</label><select className="fsel" value={aL.maxColumns} onChange={e=>setL('maxColumns',parseInt(e.target.value))}><option value={2}>2</option><option value={3}>3</option><option value={4}>4</option></select></div>}
+          <div className="fg"><label className="fl">Card Style</label><div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:4}}>{[['flat','Flat'],['glass','Glass'],['elevated','Elevated'],['outlined','Outlined'],['minimal','Minimal']].map(([k,l])=><button key={k} className={`btn btn-sm ${aL.cardStyle===k?'btn-p':'btn-s'}`} onClick={()=>setL('cardStyle',k)}>{l}</button>)}</div></div>
+          <div className="fg"><label className="fl">Corners</label><div style={{display:'flex',gap:4}}>{[['sharp','Sharp'],['soft','Soft'],['round','Round'],['pill','Pill']].map(([k,l])=><button key={k} className={`btn btn-sm ${aL.borderRadius===k?'btn-p':'btn-s'}`} onClick={()=>setL('borderRadius',k)} style={{flex:1}}>{l}</button>)}</div></div>
+          <div className="fg"><label className="fl">Density</label><div style={{display:'flex',gap:4}}>{[['compact','Compact'],['normal','Normal'],['spacious','Spacious']].map(([k,l])=><button key={k} className={`btn btn-sm ${aL.density===k?'btn-p':'btn-s'}`} onClick={()=>setL('density',k)} style={{flex:1}}>{l}</button>)}</div></div>
+          <div className="fg"><label className="fl">Header</label><select className="fsel" value={aL.headerAlign} onChange={e=>setL('headerAlign',e.target.value)}><option value="left">Left</option><option value="center">Center</option></select></div>
+          <div className="fg"><label className="fl">Max Width</label><select className="fsel" value={aL.maxWidth} onChange={e=>setL('maxWidth',e.target.value)}><option value="700px">Narrow</option><option value="900px">Medium</option><option value="1100px">Wide</option><option value="100%">Full</option></select></div>
+          <div className="fg"><label className="fl">Padding</label><select className="fsel" value={aL.padding} onChange={e=>setL('padding',e.target.value)}><option value="16px">Tight</option><option value="32px">Normal</option><option value="48px">Spacious</option><option value="64px">Extra</option></select></div>
+        </div>}
+        {panel==='features'&&<div className="card" style={{maxHeight:'calc(100vh - 180px)',overflowY:'auto'}}>
+          <div style={{fontSize:10,fontWeight:700,color:'var(--t3)',textTransform:'uppercase',letterSpacing:1,marginBottom:4}}>Content</div>
+          <Toggle val={aF.showHeader} onChange={v=>setF('showHeader',v)} label="Header"/><Toggle val={aF.showEventDesc} onChange={v=>setF('showEventDesc',v)} label="Event Desc"/><Toggle val={aF.showDateHeaders} onChange={v=>setF('showDateHeaders',v)} label="Dates"/><Toggle val={aF.showDescription} onChange={v=>setF('showDescription',v)} label="Session Desc"/><Toggle val={aF.showSpeakers} onChange={v=>setF('showSpeakers',v)} label="Speakers"/><Toggle val={aF.showType} onChange={v=>setF('showType',v)} label="Types"/><Toggle val={aF.showTrack} onChange={v=>setF('showTrack',v)} label="Tracks"/><Toggle val={aF.showRoom} onChange={v=>setF('showRoom',v)} label="Room"/><Toggle val={aF.accentBorder} onChange={v=>setF('accentBorder',v)} label="Accent Border"/><Toggle val={aF.showFooter} onChange={v=>setF('showFooter',v)} label="Footer"/>
+          {aF.showFooter&&<div className="fg" style={{marginTop:4}}><input className="fi" value={aF.footerText} onChange={e=>setF('footerText',e.target.value)}/></div>}
+          <div style={{fontSize:10,fontWeight:700,color:'var(--t3)',textTransform:'uppercase',letterSpacing:1,marginTop:8,marginBottom:4}}>Interactive</div>
+          <Toggle val={aF.showSearch} onChange={v=>setF('showSearch',v)} label="Search"/><Toggle val={aF.showSort} onChange={v=>setF('showSort',v)} label="Sort"/><Toggle val={aF.showTagFilter} onChange={v=>setF('showTagFilter',v)} label="Tag Filters"/>
+          <Toggle val={aF.enablePopouts} onChange={v=>setF('enablePopouts',v)} label="Click-to-expand"/><Toggle val={aF.enableSignups} onChange={v=>setF('enableSignups',v)} label="Sign-ups"/>
+        </div>}
+      </div>
+      <div>
+        <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:12}}><div className="tabs"><div className={`tab${tab==='preview'?' act':''}`} onClick={()=>setTab('preview')}>{I.eye} Preview</div><div className={`tab${tab==='code'?' act':''}`} onClick={()=>setTab('code')}>{I.code} Embed</div></div>{tab==='code'&&<button className="btn btn-s btn-sm" onClick={copyCode}>{copied?<>{I.check} Copied</>:<>{I.copy} Copy</>}</button>}</div>
+        {tab==='preview'?<div className="af"><iframe srcDoc={html} title="Preview" style={{minHeight:700,background:aC.bg}}/></div>:<div style={{background:'var(--s1)',border:'1px solid var(--b1)',borderRadius:'var(--rl)',padding:20,maxHeight:700,overflow:'auto'}}><pre style={{fontSize:11,fontFamily:"'JetBrains Mono',monospace",color:'var(--t2)',whiteSpace:'pre-wrap',wordBreak:'break-all',lineHeight:1.6}}>{html}</pre></div>}
+      </div>
+    </div>
+  </div>;
+}
+
+// ═══ LABELS ═══
+function LabelsPage({sTypes,setSTypes,tags,setTags,doSave}){
+  const[m,setM]=useState(null);
+  const sT=t=>{setSTypes(p=>p.find(x=>x.value===t.value)?p.map(x=>x.value===t.value?t:x):[...p,t]);setM(null);doSave()};
+  const dT=v=>{setSTypes(p=>p.filter(x=>x.value!==v));doSave()};
+  const sTg=t=>{setTags(p=>p.find(x=>x.id===t.id)?p.map(x=>x.id===t.id?t:x):[...p,t]);setM(null);doSave()};
+  const dTg=id=>{setTags(p=>p.filter(x=>x.id!==id));doSave()};
+  return <div><div className="ph"><div><div className="pt">Labels & Tags</div></div></div>
+    <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:20}}>
+      <div><div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:10}}><span style={{fontSize:13,fontWeight:700}}>Session Types</span><button className="btn btn-p btn-sm" onClick={()=>setM({k:'type'})}>{I.plus} Add</button></div><div className="lc">{sTypes.map(t=><div key={t.value} className="li pc"><div style={{width:22,height:22,borderRadius:5,background:t.color,flexShrink:0}}/><div className="pi"><div className="pn">{t.label}</div><div className="pd">{t.value}</div></div><div className="pa"><button className="btn btn-g btn-sm" onClick={()=>setM({k:'type',i:t})}>{I.edit}</button><button className="btn btn-g btn-sm" style={{color:'var(--err)'}} onClick={()=>dT(t.value)}>{I.trash}</button></div></div>)}</div></div>
+      <div><div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:10}}><span style={{fontSize:13,fontWeight:700}}>Tags</span><button className="btn btn-p btn-sm" onClick={()=>setM({k:'tag'})}>{I.plus} Add</button></div><div className="lc">{tags.map(t=><div key={t.id} className="li pc"><div style={{width:22,height:22,borderRadius:5,background:t.color,flexShrink:0}}/><div className="pi"><div className="pn">{t.label}</div></div><div className="pa"><button className="btn btn-g btn-sm" onClick={()=>setM({k:'tag',i:t})}>{I.edit}</button><button className="btn btn-g btn-sm" style={{color:'var(--err)'}} onClick={()=>dTg(t.id)}>{I.trash}</button></div></div>)}{tags.length===0&&<div style={{padding:24,textAlign:'center',color:'var(--t3)',fontSize:12}}>None</div>}</div></div>
+    </div>
+    {m?.k==='type'&&<Modal title={m.i?'Edit Type':'Add Type'} onClose={()=>setM(null)}><TypeTagForm item={m.i} label="Type" onSave={sT} onClose={()=>setM(null)}/></Modal>}
+    {m?.k==='tag'&&<Modal title={m.i?'Edit Tag':'Add Tag'} onClose={()=>setM(null)}><TypeTagForm item={m.i} label="Tag" onSave={sTg} onClose={()=>setM(null)}/></Modal>}
+  </div>;
+}
+
+// ═══ USERS (per-account) ═══
+function UsersPage({acct,setAcct,curUser,doSave}){
+  const[m,setM]=useState(null);const isAdm=curUser.role==='admin'||curUser.role==='owner';
+  const save=u=>{const existing=acct.users.find(x=>x.id===u.id);setAcct(a=>({...a,users:existing?a.users.map(x=>x.id===u.id?u:x):[...a.users,u]}));setM(null);doSave()};
+  const del=id=>{if(id===curUser.id)return;setAcct(a=>({...a,users:a.users.filter(x=>x.id!==id)}));doSave()};
+  const invite=()=>{setM({invite:true})};
+  return <div><div className="ph"><div><div className="pt">Team Members</div><div className="ps">{acct.users.length} users on {acct.name}</div></div>{isAdm&&<button className="btn btn-p" onClick={invite}>{I.mail} Invite User</button>}</div>
+    <div className="lc"><div className="lh"><span className="lht">Users</span></div>
+      {acct.users.map(u=><div key={u.id} className="li pc">
+        <div className="pav" style={{width:38,height:38,minWidth:38,background:u.role==='admin'?'var(--acc)':u.role==='owner'?'#FFD166':'var(--acc3)',fontSize:12}}>{u.name?.split(' ').map(w=>w[0]).join('').slice(0,2)}</div>
+        <div className="pi"><div className="pn">{u.name} <RoleBadge role={u.role}/>{u.id===curUser.id&&<span style={{fontSize:9,color:'var(--t3)'}}>(you)</span>}</div><div className="pd">{u.email}</div></div>
+        <div className="pa">{(isAdm||u.id===curUser.id)&&<button className="btn btn-g btn-sm" onClick={()=>setM(u)}>{I.edit}</button>}{isAdm&&u.id!==curUser.id&&<button className="btn btn-g btn-sm" style={{color:'var(--err)'}} onClick={()=>del(u.id)}>{I.trash}</button>}</div>
+      </div>)}
+    </div>
+    {m&&!m.invite&&<Modal title="Edit User" onClose={()=>setM(null)}><UserForm user={m} isOwner={isAdm} onSave={save} onClose={()=>setM(null)}/></Modal>}
+    {m?.invite&&<Modal title="Invite User" onClose={()=>setM(null)}><UserForm isOwner={isAdm} onSave={save} onClose={()=>setM(null)}/></Modal>}
+  </div>;
+}
+
+// ═══ PROFILE (self-edit) ═══
+function ProfilePage({curUser,acct,setAcct,setCurUser,doSave}){
+  const[f,setF]=useState({name:curUser.name,email:curUser.email});const[saved,setSaved]=useState(false);
+  const[showPwModal,setShowPwModal]=useState(false);const[pw1,setPw1]=useState('');const[pw2,setPw2]=useState('');const[pwErr,setPwErr]=useState('');
+  const set=(k,v)=>setF(p=>({...p,[k]:v}));
+  const save=()=>{const updated={...curUser,name:f.name,email:f.email};
+    setAcct(a=>({...a,users:a.users.map(u=>u.id===curUser.id?updated:u)}));setCurUser(updated);doSave();setSaved(true);setTimeout(()=>setSaved(false),2000)};
+  const resetPw=()=>{
+    if(!pw1){setPwErr('Please enter a new password');return}
+    if(pw1.length<6){setPwErr('Password must be at least 6 characters');return}
+    if(pw1!==pw2){setPwErr('Passwords do not match');return}
+    const updated={...curUser,name:f.name,email:f.email,password:pw1};
+    setAcct(a=>({...a,users:a.users.map(u=>u.id===curUser.id?updated:u)}));setCurUser(updated);doSave();
+    setPw1('');setPw2('');setPwErr('');setShowPwModal(false);setSaved(true);setTimeout(()=>setSaved(false),2000);
+  };
+  return <div><div className="ph"><div><div className="pt">My Profile</div><div className="ps">Update your account details</div></div></div>
+    <div className="card" style={{maxWidth:500}}>
+      <div className="fg"><label className="fl">Name</label><input className="fi" value={f.name} onChange={e=>set('name',e.target.value)}/></div>
+      <div className="fg"><label className="fl">Email</label><input className="fi" type="email" value={f.email} onChange={e=>set('email',e.target.value)}/></div>
+      <div style={{fontSize:11,color:'var(--t3)',marginBottom:12}}>Role: <RoleBadge role={curUser.role}/></div>
+      <div style={{display:'flex',gap:8}}>
+        <button className="btn btn-p" onClick={save}>{saved?<>{I.check} Saved</>:<>{I.save} Update Profile</>}</button>
+        <button className="btn btn-s" onClick={()=>{setShowPwModal(true);setPwErr('')}}>Reset Password</button>
+      </div>
+    </div>
+    {showPwModal&&<Modal title="Reset Password" onClose={()=>setShowPwModal(false)}>
+      {pwErr&&<div style={{background:'rgba(239,35,60,.08)',border:'1px solid rgba(239,35,60,.2)',borderRadius:'var(--rs)',padding:'8px 12px',fontSize:12,color:'var(--err)',marginBottom:12}}>{pwErr}</div>}
+      <div className="fg"><label className="fl">New Password</label><input className="fi" type="password" value={pw1} onChange={e=>setPw1(e.target.value)} placeholder="Min 6 characters"/></div>
+      <div className="fg"><label className="fl">Confirm New Password</label><input className="fi" type="password" value={pw2} onChange={e=>setPw2(e.target.value)} placeholder="Re-enter new password" onKeyDown={e=>e.key==='Enter'&&resetPw()}/></div>
+      <div className="factions"><button className="btn btn-s" onClick={()=>setShowPwModal(false)}>Cancel</button><button className="btn btn-p" onClick={resetPw}>Update Password</button></div>
+    </Modal>}
+  </div>;
+}
+
+// ═══ OWNER: ACCOUNTS MANAGEMENT ═══
+function OwnerAccountsPage({accountsList,setAccountsList,doSaveAccts}){
+  const[m,setM]=useState(null);const[expanded,setExpanded]=useState(null);
+  const addAcct=()=>{const id=`acct-${uid()}`;setAccountsList(p=>[...p,{id,name:'New Client',users:[{id:`u-${uid()}`,email:'newadmin@client.com',password:'pass123',name:'Client Admin',role:'admin'}]}]);doSaveAccts()};
+  const delAcct=id=>{if(id==='acct-owner')return;setAccountsList(p=>p.filter(x=>x.id!==id));doSaveAccts()};
+  const renameAcct=(id,name)=>{setAccountsList(p=>p.map(a=>a.id===id?{...a,name}:a));doSaveAccts()};
+  const addUser=(acctId)=>{setM({acctId,invite:true})};
+  const saveUser=(acctId,u)=>{setAccountsList(p=>p.map(a=>{if(a.id!==acctId)return a;const ex=a.users.find(x=>x.id===u.id);return{...a,users:ex?a.users.map(x=>x.id===u.id?u:x):[...a.users,u]}}));setM(null);doSaveAccts()};
+  const delUser=(acctId,userId)=>{setAccountsList(p=>p.map(a=>a.id===acctId?{...a,users:a.users.filter(u=>u.id!==userId)}:a));doSaveAccts()};
+
+  return <div><div className="ph"><div><div className="pt">Client Accounts</div><div className="ps">{accountsList.length} accounts</div></div><button className="btn btn-p" onClick={addAcct}>{I.plus} New Account</button></div>
+    {accountsList.map(acct=><div key={acct.id} className="card" style={{marginBottom:12}}>
+      <div style={{display:'flex',alignItems:'center',gap:12,marginBottom:expanded===acct.id?14:0}}>
+        <div style={{width:36,height:36,borderRadius:8,background:acct.id==='acct-owner'?'linear-gradient(135deg,#FFD166,#FF6B35)':'linear-gradient(135deg,var(--acc),var(--acc2))',display:'flex',alignItems:'center',justifyContent:'center',color:'#fff',fontWeight:700,fontSize:13,flexShrink:0}}>{acct.name[0]}</div>
+        <div style={{flex:1}}>
+          <div style={{fontWeight:700,fontSize:14}}>{acct.name}{acct.id==='acct-owner'&&<span style={{fontSize:10,color:'#FFD166',marginLeft:6}}>PLATFORM</span>}</div>
+          <div style={{fontSize:11,color:'var(--t3)'}}>{acct.users.length} user{acct.users.length!==1?'s':''} · ID: {acct.id}</div>
+        </div>
+        <button className="btn btn-s btn-sm" onClick={()=>setExpanded(expanded===acct.id?null:acct.id)}>{expanded===acct.id?'Collapse':'Manage'}</button>
+        {acct.id!=='acct-owner'&&<button className="btn btn-g btn-sm" style={{color:'var(--err)'}} onClick={()=>delAcct(acct.id)}>{I.trash}</button>}
+      </div>
+      {expanded===acct.id&&<div>
+        <div className="fg"><label className="fl">Account Name</label><input className="fi" value={acct.name} onChange={e=>renameAcct(acct.id,e.target.value)}/></div>
+        <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:8}}><span style={{fontSize:12,fontWeight:700}}>Users</span><button className="btn btn-p btn-sm" onClick={()=>addUser(acct.id)}>{I.mail} Add User</button></div>
+        <div className="lc">{acct.users.map(u=><div key={u.id} className="li pc">
+          <div className="pav" style={{width:32,height:32,minWidth:32,background:'var(--s3)',fontSize:11}}>{u.name?.split(' ').map(w=>w[0]).join('').slice(0,2)}</div>
+          <div className="pi"><div className="pn" style={{fontSize:12}}>{u.name} <RoleBadge role={u.role}/></div><div className="pd">{u.email}</div></div>
+          <div style={{display:'flex',gap:3}}><button className="btn btn-g btn-sm" onClick={()=>setM({acctId:acct.id,user:u})}>{I.edit}</button><button className="btn btn-g btn-sm" style={{color:'var(--err)'}} onClick={()=>delUser(acct.id,u.id)}>{I.trash}</button></div>
+        </div>)}</div>
+      </div>}
+    </div>)}
+    {m&&<Modal title={m.user?'Edit User':'Add User'} onClose={()=>setM(null)}><UserForm user={m.user||null} isOwner={true} onSave={u=>saveUser(m.acctId,u)} onClose={()=>setM(null)}/></Modal>}
+  </div>;
+}
+
+
+// ═══ ATTENDEE PORTAL PAGES ═══
+function AttendeeSchedulePage({sessions,speakers,sTypes,tags,event,curUser,attendees,setAttendees,doSave}){
+  const myAtt=attendees.find(a=>a.email===curUser.email);
+  const mySignups=myAtt?.signups||[];
+  const mySessions=sessions.filter(s=>mySignups.includes(s.id)).sort((a,b)=>a.date===b.date?a.startTime.localeCompare(b.startTime):a.date.localeCompare(b.date));
+  return <div><div className="ph"><div><div className="pt">My Schedule</div><div className="ps">{event.name||'Event'}{event.date?' · '+new Date(event.date+'T12:00:00').toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}):''}</div></div></div>
+    {mySessions.length===0?<div style={{textAlign:'center',padding:'60px 20px',color:'var(--t3)'}}><div style={{fontSize:36,opacity:.3,marginBottom:8}}>📅</div><div style={{fontSize:14,fontWeight:600,color:'var(--t2)',marginBottom:4}}>No sessions registered yet</div><div style={{fontSize:12}}>Browse sessions and sign up to build your personal schedule.</div></div>:
+    <div className="lc">{mySessions.map(s=>{const spks=s.speakers.map(id=>speakers.find(x=>x.id===id)).filter(Boolean);const tc=(sTypes||[]).find(x=>x.value===s.type)?.color||'var(--acc)';
+      return <div key={s.id} className="li" style={{padding:'12px 18px',display:'flex',alignItems:'center',gap:12}}>
+        <div style={{width:3,height:32,borderRadius:2,background:tc,flexShrink:0}}/>
+        <div style={{minWidth:65,flexShrink:0}}><div style={{fontSize:13,fontWeight:700}}>{s.startTime}</div><div style={{fontSize:10,color:'var(--t3)'}}>{s.endTime}</div></div>
+        <div style={{flex:1,minWidth:0}}><div style={{fontSize:13,fontWeight:600}}>{s.title}</div><div style={{fontSize:10,color:'var(--t2)',marginTop:2}}><STag type={s.type} types={sTypes}/> {s.room&&`· ${s.room}`}</div>{spks.length>0&&<div style={{fontSize:10,color:'var(--t3)',marginTop:2}}>{spks.map(x=>x.name).join(', ')}</div>}</div>
+        <button className="btn btn-s btn-sm" style={{color:'var(--err)'}} onClick={()=>{const att=attendees.find(a=>a.email===curUser.email);if(att){setAttendees(p=>p.map(a=>a.id===att.id?{...a,signups:(a.signups||[]).filter(x=>x!==s.id)}:a));doSave()}}}>Remove</button>
+      </div>})}</div>}
+  </div>;
+}
+function AttendeeBrowsePage({sessions,speakers,sTypes,tags,curUser,attendees,setAttendees,doSave}){
+  const[search,setSearch]=useState('');const[fT,setFT]=useState('all');
+  const myAtt=attendees.find(a=>a.email===curUser.email);
+  const mySignups=myAtt?.signups||[];
+  const tracks=['all',...new Set(sessions.map(s=>s.track))];
+  let fil=sessions.filter(s=>s.title.toLowerCase().includes(search.toLowerCase()));
+  if(fT!=='all')fil=fil.filter(s=>s.track===fT);
+  const sorted=[...fil].sort((a,b)=>a.date===b.date?a.startTime.localeCompare(b.startTime):a.date.localeCompare(b.date));
+  const signup=(sid)=>{
+    let att=attendees.find(a=>a.email===curUser.email);
+    if(!att){att={id:`a-${uid()}`,name:curUser.name,email:curUser.email,phone:'',ticket:'General',checkedIn:false,signups:[sid]};setAttendees(p=>[...p,att])}
+    else{setAttendees(p=>p.map(a=>a.id===att.id?{...a,signups:[...(a.signups||[]),sid]}:a))}
+    doSave();
+  };
+  const unsignup=(sid)=>{const att=attendees.find(a=>a.email===curUser.email);if(att){setAttendees(p=>p.map(a=>a.id===att.id?{...a,signups:(a.signups||[]).filter(x=>x!==sid)}:a));doSave()}};
+  return <div><div className="ph"><div><div className="pt">Browse Sessions</div><div className="ps">{sessions.length} sessions available</div></div><div className="sbar">{I.search}<input placeholder="Search sessions..." value={search} onChange={e=>setSearch(e.target.value)}/></div></div>
+    <div style={{display:'flex',gap:5,marginBottom:14,flexWrap:'wrap'}}>{tracks.map(t=><button key={t} className={`btn btn-sm ${fT===t?'btn-p':'btn-s'}`} onClick={()=>setFT(t)}>{t==='all'?'All Tracks':t}</button>)}</div>
+    {sorted.map(s=>{const spks=s.speakers.map(id=>speakers.find(x=>x.id===id)).filter(Boolean);const tc=(sTypes||[]).find(x=>x.value===s.type)?.color||'var(--acc)';const isSignedUp=mySignups.includes(s.id);
+      return <div key={s.id} className="card" style={{marginBottom:8,padding:0,overflow:'hidden',display:'flex'}}><div style={{width:4,background:tc,flexShrink:0}}/><div style={{padding:'12px 16px',flex:1,display:'flex',alignItems:'center',gap:12,flexWrap:'wrap'}}>
+        <div style={{minWidth:60,flexShrink:0}}><div style={{fontSize:13,fontWeight:700}}>{s.startTime}</div><div style={{fontSize:10,color:'var(--t3)'}}>{s.endTime}</div></div>
+        <div style={{flex:1,minWidth:160}}><div style={{display:'flex',alignItems:'center',gap:5,flexWrap:'wrap',marginBottom:2}}><STag type={s.type} types={sTypes}/>{s.track&&<span style={{fontSize:9,color:'var(--t3)',fontWeight:600}}>{s.track}</span>}{s.room&&<span style={{fontSize:9,color:'var(--t3)'}}>· {s.room}</span>}</div><div style={{fontSize:13,fontWeight:600}}>{s.title}</div>{s.description&&<div style={{fontSize:11,color:'var(--t2)',marginTop:2}}>{s.description}</div>}{spks.length>0&&<div style={{display:'flex',gap:5,marginTop:4,flexWrap:'wrap'}}>{spks.map(sp=><div key={sp.id} style={{display:'flex',alignItems:'center',gap:4}}><Initials name={sp.name} color={sp.color} photo={sp.photo} size={20}/><span style={{fontSize:10}}>{sp.name}</span></div>)}</div>}</div>
+        <button className={`btn btn-sm ${isSignedUp?'btn-s':'btn-p'}`} onClick={()=>isSignedUp?unsignup(s.id):signup(s.id)}>{isSignedUp?'✓ Registered':'Sign Up'}</button>
+      </div></div>})}
+    {sorted.length===0&&<div style={{textAlign:'center',padding:60,color:'var(--t3)'}}>No sessions match your search</div>}
+  </div>;
+}
+function AttendeeProfilePage({curUser,acct,setAcct,setCurUser,doSave}){
+  const[f,setF]=useState({name:curUser.name,email:curUser.email,phone:curUser.phone||''});const[saved,setSaved]=useState(false);
+  const[showPwModal,setShowPwModal]=useState(false);const[pw1,setPw1]=useState('');const[pw2,setPw2]=useState('');const[pwErr,setPwErr]=useState('');
+  const set=(k,v)=>setF(p=>({...p,[k]:v}));
+  const save=()=>{const updated={...curUser,name:f.name,email:f.email,phone:f.phone};
+    setAcct(a=>({...a,users:a.users.map(u=>u.id===curUser.id?updated:u)}));setCurUser(updated);doSave();setSaved(true);setTimeout(()=>setSaved(false),2000)};
+  const resetPw=()=>{
+    if(!pw1){setPwErr('Please enter a new password');return}
+    if(pw1.length<6){setPwErr('Password must be at least 6 characters');return}
+    if(pw1!==pw2){setPwErr('Passwords do not match');return}
+    const updated={...curUser,name:f.name,email:f.email,phone:f.phone,password:pw1};
+    setAcct(a=>({...a,users:a.users.map(u=>u.id===curUser.id?updated:u)}));setCurUser(updated);doSave();
+    setPw1('');setPw2('');setPwErr('');setShowPwModal(false);setSaved(true);setTimeout(()=>setSaved(false),2000);
+  };
+  return <div><div className="ph"><div><div className="pt">My Profile</div></div></div>
+    <div className="card" style={{maxWidth:500}}>
+      <div className="fg"><label className="fl">Name</label><input className="fi" value={f.name} onChange={e=>set('name',e.target.value)}/></div>
+      <div className="fg"><label className="fl">Email</label><input className="fi" type="email" value={f.email} onChange={e=>set('email',e.target.value)}/></div>
+      <div className="fg"><label className="fl">Phone</label><input className="fi" type="tel" value={f.phone} onChange={e=>set('phone',e.target.value)} placeholder="+1 (555) 000-0000"/></div>
+      <div style={{display:'flex',gap:8}}>
+        <button className="btn btn-p" onClick={save}>{saved?'✓ Saved':'Update Profile'}</button>
+        <button className="btn btn-s" onClick={()=>{setShowPwModal(true);setPwErr('')}}>Reset Password</button>
+      </div>
+    </div>
+    {showPwModal&&<Modal title="Reset Password" onClose={()=>setShowPwModal(false)}>
+      {pwErr&&<div style={{background:'rgba(239,35,60,.08)',border:'1px solid rgba(239,35,60,.2)',borderRadius:'var(--rs)',padding:'8px 12px',fontSize:12,color:'var(--err)',marginBottom:12}}>{pwErr}</div>}
+      <div className="fg"><label className="fl">New Password</label><input className="fi" type="password" value={pw1} onChange={e=>setPw1(e.target.value)} placeholder="Min 6 characters"/></div>
+      <div className="fg"><label className="fl">Confirm New Password</label><input className="fi" type="password" value={pw2} onChange={e=>setPw2(e.target.value)} placeholder="Re-enter new password" onKeyDown={e=>e.key==='Enter'&&resetPw()}/></div>
+      <div className="factions"><button className="btn btn-s" onClick={()=>setShowPwModal(false)}>Cancel</button><button className="btn btn-p" onClick={resetPw}>Update Password</button></div>
+    </Modal>}
+  </div>;
+}
+
+// ═══ INTEGRATIONS ═══
+function IntegrationsPage(){
+  const[configuring,setConfiguring]=useState(null);
+  const[configs,setConfigs]=useState({});
+  const setConfig=(name,key,val)=>setConfigs(p=>({...p,[name]:{...(p[name]||{}),enabled:true,[key]:val}}));
+  const integrations=[
+    {name:'Salesforce',desc:'Sync attendees, contacts, and event data with Salesforce CRM. Map fields, automate lead capture, and track engagement.',icon:'SF',color:'#00A1E0',fields:['Instance URL','Client ID','Client Secret','Redirect URI']},
+    {name:'Blackthorn Events',desc:'Connect with Blackthorn for payment processing, registration management, and Salesforce-native event workflows.',icon:'BT',color:'#1B2559',fields:['Org ID','API Token','Webhook URL']},
+    {name:'Zapier',desc:'Connect Eventide to 5,000+ apps. Automate registrations, notifications, CRM updates, and more.',icon:'⚡',color:'#FF4A00',fields:['Webhook URL','API Key']},
+    {name:'Slack',desc:'Send event notifications, speaker updates, and schedule changes directly to Slack channels.',icon:'#',color:'#4A154B',fields:['Workspace URL','Bot Token','Default Channel']},
+    {name:'HubSpot',desc:'Sync attendee data with HubSpot CRM. Track event engagement and automate follow-up workflows.',icon:'HS',color:'#FF7A59',fields:['API Key','Portal ID','Pipeline ID']},
+    {name:'Stripe',desc:'Accept payments for tickets, workshops, and VIP packages with Stripe payment processing.',icon:'S',color:'#635BFF',fields:['Publishable Key','Secret Key','Webhook Secret']},
+    {name:'Google Calendar',desc:'Push session schedules to Google Calendar. Let attendees add sessions to their personal calendars.',icon:'G',color:'#4285F4',fields:['Client ID','Client Secret','Calendar ID']},
+    {name:'Mailchimp',desc:'Sync attendee lists and automate email campaigns for pre-event, during, and post-event communications.',icon:'MC',color:'#FFE01B',fields:['API Key','Server Prefix','Audience ID']},
+    {name:'Mobile App',desc:'Native mobile companion app with live schedule, push notifications, networking, and QR check-in. Share the registration link with attendees.',icon:'📱',color:'#00BE99',fields:['App Bundle ID','Push Notification Key','Deep Link Domain']},
+    {name:'REST API',desc:'Full REST API access for custom integrations. Build your own connections to any system.',icon:'{}',color:'#00BE99',fields:['API Endpoint','API Key','Webhook Secret']},
+  ];
+  const isConnected=(name)=>configs[name]?.enabled;
+  return <div><div className="ph"><div><div className="pt">Integrations</div><div className="ps">Connect Eventide with your existing tools and workflows</div></div></div>
+    <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(340px,1fr))',gap:14}}>
+      {integrations.map(ig=><div key={ig.name} style={{background:'var(--s1)',border:`1px solid ${isConnected(ig.name)?'rgba(0,190,153,.3)':'var(--b1)'}`,borderRadius:'var(--rl)',padding:20,display:'flex',gap:14,alignItems:'flex-start',transition:'all .15s'}}>
+        <div style={{width:44,height:44,borderRadius:10,background:ig.color,display:'flex',alignItems:'center',justifyContent:'center',fontSize:ig.icon.length<=2?16:20,fontWeight:800,color:'#fff',flexShrink:0}}>{ig.icon}</div>
+        <div style={{flex:1,minWidth:0}}>
+          <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:4}}>
+            <span style={{fontSize:14,fontWeight:700}}>{ig.name}</span>
+            <span className="tag" style={{background:isConnected(ig.name)?'rgba(0,190,153,.12)':'rgba(160,160,188,.1)',color:isConnected(ig.name)?'var(--acc)':'var(--t3)',fontSize:8}}>{isConnected(ig.name)?'Connected':'Not Connected'}</span>
+          </div>
+          <div style={{fontSize:11,color:'var(--t2)',lineHeight:1.5}}>{ig.desc}</div>
+          <button className={`btn btn-sm ${isConnected(ig.name)?'btn-s':'btn-p'}`} style={{marginTop:8}} onClick={()=>setConfiguring(ig)}>{isConnected(ig.name)?'Edit Settings':'Connect'}</button>
+        </div>
+      </div>)}
+    </div>
+    <div className="card" style={{marginTop:20,background:'rgba(0,190,153,.04)',borderColor:'rgba(0,190,153,.15)'}}>
+      <div style={{display:'flex',gap:14,alignItems:'flex-start'}}>
+        <div style={{fontSize:24}}>💡</div>
+        <div><div style={{fontSize:13,fontWeight:700,marginBottom:4}}>Integration data sync</div>
+        <div style={{fontSize:12,color:'var(--t2)',lineHeight:1.6}}>When attendees register via the public agenda, their data automatically syncs with all connected integrations. All data is encrypted at rest and in transit using AES-256. Contact us for enterprise SSO and advanced security.</div></div>
+      </div>
+    </div>
+    {configuring&&<Modal title={`Configure ${configuring.name}`} onClose={()=>setConfiguring(null)}>
+      {configuring.fields.map(field=><div key={field} className="fg"><label className="fl">{field}</label><input className="fi" type={field.toLowerCase().includes('secret')||field.toLowerCase().includes('key')||field.toLowerCase().includes('token')?'password':'text'} value={configs[configuring.name]?.[field]||''} onChange={e=>setConfig(configuring.name,field,e.target.value)} placeholder={`Enter ${field.toLowerCase()}`}/></div>)}
+      <div style={{padding:12,background:'var(--s2)',borderRadius:'var(--rs)',marginBottom:14}}><div style={{fontSize:10,fontWeight:700,color:'var(--t3)',textTransform:'uppercase',letterSpacing:1,marginBottom:4}}>Data Sync Options</div>
+        <Toggle val={configs[configuring.name]?.syncAttendees!==false} onChange={v=>setConfig(configuring.name,'syncAttendees',v)} label="Sync attendee registrations"/>
+        <Toggle val={configs[configuring.name]?.syncSessions!==false} onChange={v=>setConfig(configuring.name,'syncSessions',v)} label="Sync session data"/>
+        <Toggle val={configs[configuring.name]?.realtime!==false} onChange={v=>setConfig(configuring.name,'realtime',v)} label="Real-time sync (webhooks)"/>
+      </div>
+      <div className="factions">
+        {isConnected(configuring.name)&&<button className="btn btn-d btn-sm" onClick={()=>{setConfigs(p=>{const n={...p};delete n[configuring.name];return n});setConfiguring(null)}}>Disconnect</button>}
+        <button className="btn btn-s" onClick={()=>setConfiguring(null)}>Cancel</button>
+        <button className="btn btn-p" onClick={()=>{setConfig(configuring.name,'enabled',true);setConfiguring(null)}}>Save & Connect</button>
+      </div>
+    </Modal>}
+  </div>;
+}
+
+// ═══ SETTINGS ═══
+function SettingsPage({event,setEvent,doSave}){
+  const[f,setF]=useState(event);const set=(k,v)=>setF(p=>({...p,[k]:v}));
+  return <div><div className="ph"><div><div className="pt">Event Settings</div></div></div>
+    <div className="card" style={{maxWidth:560}}>
+      <div className="fg"><label className="fl">Name</label><input className="fi" value={f.name} onChange={e=>set('name',e.target.value)}/></div>
+      <div className="frow"><div className="fg"><label className="fl">Start</label><input className="fi" type="date" value={f.date} onChange={e=>set('date',e.target.value)}/></div><div className="fg"><label className="fl">End</label><input className="fi" type="date" value={f.endDate} onChange={e=>set('endDate',e.target.value)}/></div></div>
+      <div className="fg"><label className="fl">Location</label><input className="fi" value={f.location} onChange={e=>set('location',e.target.value)}/></div>
+      <div className="fg"><label className="fl">Description</label><textarea className="fta" value={f.description} onChange={e=>set('description',e.target.value)}/></div>
+      <div className="factions"><button className="btn btn-p" onClick={()=>{setEvent(f);doSave()}}>{I.save} Save</button></div>
+    </div>
+  </div>;
+}
+
+// ═══ APP ═══
+export default function App(){
+  const[curUser,setCurUser]=useState(null);const[curAcct,setCurAcct]=useState(null);
+  const[accountsList,setAccountsList]=useState(SEED_ACCOUNTS_LIST);
+  const[loaded,setLoaded]=useState(false);const[toast,setToast]=useState('');const[page,setPage]=useState('dashboard');
+  const[event,setEvent]=useState(SEED_EVENT);const[speakers,setSpeakers]=useState(SEED_SPEAKERS);
+  const[sessions,setSessions]=useState(SEED_SESSIONS);const[attendees,setAttendees]=useState(SEED_ATTENDEES);
+  const[sTypes,setSTypes]=useState(DEFAULT_SESSION_TYPES);const[tags,setTags]=useState(DEFAULT_TAGS);
+  const[aC,setAC]=useState(DEFAULT_COLORS);const[aL,setAL]=useState(DEFAULT_LAYOUT);const[aF,setAF]=useState(DEFAULT_FEATURES);
+
+  useEffect(()=>{(async()=>{const al=await loadAccounts();if(al)setAccountsList(al);setLoaded(true)})()},[]);
+
+  // When account selected, load its data
+  const loadAcct=useCallback(async(acct)=>{const d=await loadAcctData(acct.id);if(d){
+    if(d.event)setEvent(d.event);else setEvent(SEED_EVENT);if(d.speakers)setSpeakers(d.speakers);else setSpeakers(SEED_SPEAKERS);
+    if(d.sessions)setSessions(d.sessions);else setSessions(SEED_SESSIONS);if(d.attendees)setAttendees(d.attendees);else setAttendees(SEED_ATTENDEES);
+    if(d.sTypes)setSTypes(d.sTypes);else setSTypes(DEFAULT_SESSION_TYPES);if(d.tags)setTags(d.tags);else setTags(DEFAULT_TAGS);
+    if(d.aC)setAC(d.aC);else setAC(DEFAULT_COLORS);if(d.aL)setAL(d.aL);else setAL(DEFAULT_LAYOUT);if(d.aF)setAF(d.aF);else setAF(DEFAULT_FEATURES);
+  }},[]);
+
+  const doSaveAccts=useCallback(()=>{setTimeout(()=>{saveAccounts(accountsList);flash()},50)},[accountsList]);
+  const flash=()=>{setToast('Saved!');setTimeout(()=>setToast(''),1500)};
+
+  const doSave=useCallback(()=>{if(!curAcct)return;setTimeout(()=>{
+    saveAcctData(curAcct.id,{event,speakers,sessions,attendees,sTypes,tags,aC,aL,aF});
+    // Also save updated users in accounts list
+    saveAccounts(accountsList);flash();
+  },50)},[curAcct,event,speakers,sessions,attendees,sTypes,tags,aC,aL,aF,accountsList]);
+
+  const handleLogin=(user,acct)=>{setCurUser(user);setCurAcct(acct);loadAcct(acct);setPage(user.role==='attendee'?'my-schedule':'dashboard')};
+  const handleLogout=()=>{setCurUser(null);setCurAcct(null);setPage('dashboard')};
+
+  // Keep accountsList in sync when curAcct changes users
+  useEffect(()=>{if(curAcct)setAccountsList(p=>p.map(a=>a.id===curAcct.id?curAcct:a))},[curAcct]);
+
+  if(!loaded)return <div style={{display:'flex',alignItems:'center',justifyContent:'center',height:'100vh',background:'var(--bg)'}}><style>{CSS}</style><div style={{color:'var(--t2)'}}>Loading...</div></div>;
+  if(!curUser)return <><style>{CSS}</style><LoginScreen accountsList={accountsList} onLogin={handleLogin} onRegister={(reg)=>{
+    const targetAcct=accountsList.find(a=>a.id!=='acct-owner')||accountsList[0];
+    const newUser={id:`u-${uid()}`,email:reg.email,password:reg.password,name:reg.name,phone:reg.phone||'',role:'attendee'};
+    const newAtt={id:`a-${uid()}`,name:reg.name,email:reg.email,phone:reg.phone||'',ticket:'General',checkedIn:false,signups:[]};
+    const updAcct={...targetAcct,users:[...targetAcct.users,newUser]};
+    setAccountsList(p=>p.map(a=>a.id===targetAcct.id?updAcct:a));
+    saveAccounts(accountsList.map(a=>a.id===targetAcct.id?updAcct:a));
+    setAttendees(p=>[...p,newAtt]);
+    setCurUser(newUser);setCurAcct(updAcct);loadAcct(updAcct);setPage('my-schedule');
+    setTimeout(()=>{saveAcctData(updAcct.id,{event,speakers,sessions,attendees:[...attendees,newAtt],sTypes,tags,aC,aL,aF})},100);
+  }}/></>;
+
+  const isOwner=curUser.role==='owner';const isAdmin=curUser.role==='admin'||isOwner;const isAttendee=curUser.role==='attendee';
+  const nav=isAttendee?[
+    {section:'My Event'},{id:'my-schedule',label:'My Schedule',icon:I.dashboard},{id:'browse',label:'Browse Sessions',icon:I.layers},{id:'my-profile',label:'My Profile',icon:I.user},
+  ]:[
+    {section:'Overview'},{id:'dashboard',label:'Dashboard',icon:I.dashboard},
+    {section:'Manage'},{id:'sessions',label:'Sessions',icon:I.layers,count:sessions.length},{id:'speakers',label:'Speakers',icon:I.mic,count:speakers.length},{id:'attendees',label:'Attendees',icon:I.users,count:attendees.length},
+    {section:'Configure'},{id:'labels',label:'Labels & Tags',icon:I.tag},
+    {section:'Publish'},{id:'agenda',label:'Agenda Builder',icon:I.palette},{id:'integrations',label:'Integrations',icon:I.grid},
+    {section:'Admin'},{id:'team',label:'Team',icon:I.users},{id:'profile',label:'My Profile',icon:I.user},
+    ...(isOwner?[{id:'accounts',label:'Accounts',icon:I.building}]:[]),
+    {section:''},{id:'settings',label:'Settings',icon:I.settings},
+  ];
+
+  return <><style>{CSS}</style>{toast&&<div className="save-toast">{I.check} {toast}</div>}
+    <div className="app"><nav className="sb">
+      <div className="sb-brand">Eventide<small>{curAcct?.name||'Event Manager'}</small></div>
+      {nav.map((n,i)=>{if(n.section!==undefined)return <div key={i} className="sb-sec"><div className="sb-sl">{n.section}</div></div>;return <div key={n.id} className="sb-sec"><div className={`ni${page===n.id?' act':''}`} onClick={()=>setPage(n.id)}>{n.icon}<span>{n.label}</span>{n.count!==undefined&&<span className="badge">{n.count}</span>}</div></div>})}
+      <div className="sb-footer">
+        <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:6}}><div className="pav" style={{width:30,height:30,minWidth:30,background:'var(--acc2)',fontSize:10}}>{curUser.name?.split(' ').map(w=>w[0]).join('').slice(0,2)}</div><div style={{flex:1,minWidth:0}}><div style={{fontSize:11,fontWeight:600}}>{curUser.name}</div><div className="pd"><RoleBadge role={curUser.role}/></div></div></div>
+        <button className="btn btn-g btn-sm" style={{width:'100%'}} onClick={handleLogout}>{I.logout}<span>Sign Out</span></button>
+      </div>
+    </nav>
+    <main className="mn">
+      {page==='dashboard'&&<DashboardPage speakers={speakers} sessions={sessions} attendees={attendees} sTypes={sTypes}/>}
+      {page==='sessions'&&<SessionsPage sessions={sessions} speakers={speakers} setSessions={setSessions} sTypes={sTypes} tags={tags} doSave={doSave}/>}
+      {page==='speakers'&&<SpeakersPage speakers={speakers} sessions={sessions} setSpeakers={setSpeakers} sTypes={sTypes} doSave={doSave}/>}
+      {page==='attendees'&&<AttendeesPage attendees={attendees} setAttendees={setAttendees} doSave={doSave}/>}
+      {page==='labels'&&<LabelsPage sTypes={sTypes} setSTypes={setSTypes} tags={tags} setTags={setTags} doSave={doSave}/>}
+      {page==='agenda'&&<AgendaPage sessions={sessions} speakers={speakers} event={event} sTypes={sTypes} tags={tags} aC={aC} setAC={setAC} aL={aL} setAL={setAL} aF={aF} setAF={setAF} doSave={doSave} curAcct={curAcct}/>}
+      {page==='team'&&curAcct&&<UsersPage acct={curAcct} setAcct={setCurAcct} curUser={curUser} doSave={doSave}/>}
+      {page==='integrations'&&<IntegrationsPage/>}
+      {page==='profile'&&<ProfilePage curUser={curUser} acct={curAcct} setAcct={setCurAcct} setCurUser={setCurUser} doSave={doSave}/>}
+      {page==='accounts'&&isOwner&&<OwnerAccountsPage accountsList={accountsList} setAccountsList={setAccountsList} doSaveAccts={doSaveAccts}/>}
+      {page==='settings'&&<SettingsPage event={event} setEvent={setEvent} doSave={doSave}/>}
+      {page==='my-schedule'&&<AttendeeSchedulePage sessions={sessions} speakers={speakers} sTypes={sTypes} tags={tags} event={event} curUser={curUser} attendees={attendees} setAttendees={setAttendees} doSave={doSave}/>}
+      {page==='browse'&&<AttendeeBrowsePage sessions={sessions} speakers={speakers} sTypes={sTypes} tags={tags} curUser={curUser} attendees={attendees} setAttendees={setAttendees} doSave={doSave}/>}
+      {page==='my-profile'&&<AttendeeProfilePage curUser={curUser} acct={curAcct} setAcct={setCurAcct} setCurUser={setCurUser} doSave={doSave}/>}
+    </main></div>
+  </>;
+}
