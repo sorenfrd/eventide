@@ -1102,9 +1102,9 @@ export default function App(){
             setCurUser(user);setCurAcct(acct);
             const d=await loadAcctData(acct.id);
             if(d){
-              if(d.event)setEvent(d.event);if(d.speakers)setSpeakers(d.speakers);
-              if(d.sessions)setSessions(d.sessions);if(d.attendees)setAttendees(d.attendees);
-              if(d.sTypes)setSTypes(d.sTypes);if(d.tags)setTags(d.tags);
+              if(d.event)setEvent(d.event);if(d.speakers?.length)setSpeakers(d.speakers);
+              if(d.sessions?.length)setSessions(d.sessions);if(d.attendees?.length)setAttendees(d.attendees);
+              if(d.sTypes?.length)setSTypes(d.sTypes);if(d.tags?.length)setTags(d.tags);
               if(d.aC)setAC(d.aC);if(d.aL)setAL(d.aL);if(d.aF)setAF(d.aF);
             }
             setPage(user.role==='attendee'?'my-schedule':user.role==='speaker'?'speaker-sessions':'dashboard');
@@ -1116,10 +1116,10 @@ export default function App(){
   })()},[]);
 
   const loadAcct=useCallback(async(acct)=>{const d=await loadAcctData(acct.id);if(d){
-    if(d.event)setEvent(d.event);else setEvent(SEED_EVENT);if(d.speakers)setSpeakers(d.speakers);else setSpeakers(SEED_SPEAKERS);
-    if(d.sessions)setSessions(d.sessions);else setSessions(SEED_SESSIONS);if(d.attendees)setAttendees(d.attendees);else setAttendees(SEED_ATTENDEES);
-    if(d.sTypes)setSTypes(d.sTypes);else setSTypes(DEFAULT_SESSION_TYPES);if(d.tags)setTags(d.tags);else setTags(DEFAULT_TAGS);
-    if(d.aC)setAC(d.aC);else setAC(DEFAULT_COLORS);if(d.aL)setAL(d.aL);else setAL(DEFAULT_LAYOUT);if(d.aF)setAF(d.aF);else setAF(DEFAULT_FEATURES);
+    if(d.event)setEvent(d.event);if(d.speakers?.length)setSpeakers(d.speakers);
+    if(d.sessions?.length)setSessions(d.sessions);if(d.attendees?.length)setAttendees(d.attendees);
+    if(d.sTypes?.length)setSTypes(d.sTypes);if(d.tags?.length)setTags(d.tags);
+    if(d.aC)setAC(d.aC);if(d.aL)setAL(d.aL);if(d.aF)setAF(d.aF);
   }},[]);
 
   const doSaveAccts=useCallback(()=>{setTimeout(()=>{saveAccounts(accountsList);flash()},50)},[accountsList]);
