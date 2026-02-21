@@ -702,11 +702,18 @@ const FO=[{l:"Outfit",v:"'Outfit',sans-serif"},{l:"DM Sans",v:"'DM Sans',sans-se
 const DFO=[{l:"Syne",v:"'Syne',sans-serif"},{l:"Playfair Display",v:"'Playfair Display',serif"},{l:"Fraunces",v:"'Fraunces',serif"},{l:"Bebas Neue",v:"'Bebas Neue',sans-serif"},{l:"Plus Jakarta",v:"'Plus Jakarta Sans',sans-serif"},{l:"Outfit",v:"'Outfit',sans-serif"}];
 
 function AgendaPage({sessions,speakers,event,sTypes,tags,aC,setAC,aL,setAL,aF,setAF,doSave,curAcct}){
-  const[tab,setTab]=useState('preview');const[panel,setPanel]=useState('colors');const[copied,setCopied]=useState(false);
+  const[tab,setTab]=useState('preview');const[panel,setPanel]=useState('colors');const[copied,setCopied]=useState(false);const[copiedEmbed,setCopiedEmbed]=useState(false);const[embedHeight,setEmbedHeight]=useState('700');const[showRawHTML,setShowRawHTML]=useState(false);
   const setC=(k,v)=>setAC(p=>({...p,[k]:v}));const setL=(k,v)=>setAL(p=>({...p,[k]:v}));const setF=(k,v)=>setAF(p=>({...p,[k]:v}));
   const html=useMemo(()=>genAgendaHTML(sessions,speakers,event,aC,aL,aF,sTypes,tags),[sessions,speakers,event,aC,aL,aF,sTypes,tags]);
   const copyCode=()=>{navigator.clipboard?.writeText(html);setCopied(true);setTimeout(()=>setCopied(false),2000)};
   const ap=k=>{const p=COLOR_PRESETS[k];if(p)setAC(prev=>({...prev,...p}))};
+
+  // Build the live embed URL from the current domain + account ID
+  const baseUrl=typeof window!=='undefined'?window.location.origin:'https://your-app.vercel.app';
+  const embedUrl=`${baseUrl}/api/agenda/${curAcct?.id||'acct-demo'}`;
+  const iframeCode=`<iframe src="${embedUrl}" style="width:100%;min-height:${embedHeight}px;border:none;" title="Event Agenda"></iframe>`;
+  const copyEmbed=()=>{navigator.clipboard?.writeText(iframeCode);setCopiedEmbed(true);setTimeout(()=>setCopiedEmbed(false),2000)};
+
   return <div><div className="ph"><div><div className="pt">Agenda Builder</div><div className="ps">Customize and export</div></div><button className="btn btn-p" onClick={doSave}>{I.save} Save All</button></div>
     <div style={{display:'grid',gridTemplateColumns:'260px 1fr',gap:16,alignItems:'flex-start'}}>
       <div style={{position:'sticky',top:0}}>
@@ -739,8 +746,60 @@ function AgendaPage({sessions,speakers,event,sTypes,tags,aC,setAC,aL,setAL,aF,se
         </div>}
       </div>
       <div>
-        <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:12}}><div className="tabs"><div className={`tab${tab==='preview'?' act':''}`} onClick={()=>setTab('preview')}>{I.eye} Preview</div><div className={`tab${tab==='code'?' act':''}`} onClick={()=>setTab('code')}>{I.code} Embed</div></div>{tab==='code'&&<button className="btn btn-s btn-sm" onClick={copyCode}>{copied?<>{I.check} Copied</>:<>{I.copy} Copy</>}</button>}</div>
-        {tab==='preview'?<div className="af"><iframe srcDoc={html} title="Preview" style={{minHeight:700,background:aC.bg}}/></div>:<div style={{background:'var(--s1)',border:'1px solid var(--b1)',borderRadius:'var(--rl)',padding:20,maxHeight:700,overflow:'auto'}}><pre style={{fontSize:11,fontFamily:"'JetBrains Mono',monospace",color:'var(--t2)',whiteSpace:'pre-wrap',wordBreak:'break-all',lineHeight:1.6}}>{html}</pre></div>}
+        <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:12,flexWrap:'wrap',gap:8}}><div className="tabs"><div className={`tab${tab==='preview'?' act':''}`} onClick={()=>setTab('preview')}>{I.eye} Preview</div><div className={`tab${tab==='embed'?' act':''}`} onClick={()=>setTab('embed')}>{I.code} Embed</div></div></div>
+
+        {tab==='preview'&&<div className="af"><iframe srcDoc={html} title="Preview" style={{minHeight:700,background:aC.bg}}/></div>}
+
+        {tab==='embed'&&<div>
+          {/* ── Live Embed (iframe URL) ── */}
+          <div className="card" style={{marginBottom:16}}>
+            <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:12}}>
+              <div style={{width:8,height:8,borderRadius:'50%',background:'var(--ok)',flexShrink:0}}/>
+              <div style={{fontSize:14,fontWeight:700}}>Live Embed</div>
+              <span className="tag" style={{background:'rgba(45,198,83,.12)',color:'var(--ok)'}}>Recommended</span>
+            </div>
+            <div style={{fontSize:12,color:'var(--t2)',lineHeight:1.6,marginBottom:14}}>
+              Paste this code into any website, CMS, or HTML page. The agenda updates automatically whenever you make changes — no need to update the embed code.
+            </div>
+
+            <div className="fg"><label className="fl">Embed Height (px)</label>
+              <div style={{display:'flex',gap:6}}>{['500','600','700','800','1000'].map(h=><button key={h} className={`btn btn-sm ${embedHeight===h?'btn-p':'btn-s'}`} onClick={()=>setEmbedHeight(h)}>{h}</button>)}</div>
+            </div>
+
+            <div style={{position:'relative'}}>
+              <pre style={{fontSize:12,fontFamily:"'JetBrains Mono',monospace",color:'var(--acc)',background:'var(--s2)',border:'1px solid var(--b1)',borderRadius:'var(--rs)',padding:'14px 16px',lineHeight:1.7,whiteSpace:'pre-wrap',wordBreak:'break-all',cursor:'pointer'}} onClick={copyEmbed}>{iframeCode}</pre>
+              <button className="btn btn-p btn-sm" style={{position:'absolute',top:8,right:8}} onClick={copyEmbed}>{copiedEmbed?<>{I.check} Copied!</>:<>{I.copy} Copy Embed Code</>}</button>
+            </div>
+
+            <div style={{marginTop:12,padding:12,background:'rgba(0,190,153,.04)',border:'1px solid rgba(0,190,153,.12)',borderRadius:'var(--rs)'}}>
+              <div style={{fontSize:11,color:'var(--t2)',lineHeight:1.6}}>
+                <strong style={{color:'var(--acc)'}}>How it works:</strong> This iframe points to a live API endpoint that fetches the latest data from your database on every page load. Edit sessions, speakers, or agenda styling in Eventide, and changes appear everywhere the agenda is embedded — automatically.
+              </div>
+            </div>
+
+            <div style={{marginTop:12,fontSize:11,color:'var(--t3)'}}>
+              <div><strong>Direct link:</strong> <a href={embedUrl} target="_blank" rel="noopener noreferrer" style={{color:'var(--acc)',textDecoration:'none'}}>{embedUrl}</a></div>
+            </div>
+          </div>
+
+          {/* ── Raw HTML Export ── */}
+          <div className="card">
+            <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:8,cursor:'pointer'}} onClick={()=>setShowRawHTML(!showRawHTML)}>
+              <div style={{display:'flex',alignItems:'center',gap:8}}>
+                <div style={{fontSize:13,fontWeight:700}}>Static HTML Export</div>
+                <span style={{fontSize:10,color:'var(--t3)'}}>(one-time snapshot)</span>
+              </div>
+              <span style={{fontSize:12,color:'var(--t3)',transition:'transform .2s',transform:showRawHTML?'rotate(90deg)':'rotate(0)'}}>▶</span>
+            </div>
+            {showRawHTML&&<>
+              <div style={{fontSize:11,color:'var(--t3)',marginBottom:10,lineHeight:1.5}}>
+                This is a static copy of your current agenda HTML. Unlike the live embed above, this won't auto-update when you make changes — you'd need to re-copy it.
+              </div>
+              <div style={{display:'flex',justifyContent:'flex-end',marginBottom:8}}><button className="btn btn-s btn-sm" onClick={copyCode}>{copied?<>{I.check} Copied</>:<>{I.copy} Copy HTML</>}</button></div>
+              <div style={{background:'var(--s2)',border:'1px solid var(--b1)',borderRadius:'var(--rs)',padding:16,maxHeight:400,overflow:'auto'}}><pre style={{fontSize:10,fontFamily:"'JetBrains Mono',monospace",color:'var(--t2)',whiteSpace:'pre-wrap',wordBreak:'break-all',lineHeight:1.5}}>{html}</pre></div>
+            </>}
+          </div>
+        </div>}
       </div>
     </div>
   </div>;
