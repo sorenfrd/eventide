@@ -257,7 +257,7 @@ function genAgendaHTML(sessions, speakers, event, colors, layout, features, sTyp
 
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link href="${fUrl}" rel="stylesheet">
-<style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:${c.fontBody};background:${c.bg};color:${c.text};-webkit-font-smoothing:antialiased;padding:${layout.padding};max-width:${layout.maxWidth};margin:0 auto}
+<style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:${c.fontBody};background:${c.transparentBg?'transparent':c.bg};color:${c.text};-webkit-font-smoothing:antialiased;padding:${layout.padding};max-width:${layout.maxWidth};margin:0 auto}
 .agenda-card{transition:transform .15s,opacity .15s}.agenda-card:hover{transform:translateY(-1px)}
 .agenda-card.hidden{display:none!important}.time-slot.hidden{display:none!important}
 .speaker-modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:1000;animation:fadeIn .15s;padding:16px}
