@@ -5,6 +5,18 @@ import { createClient } from "@supabase/supabase-js";
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const AVATAR_COLORS = ["#00BE99","#7B2CBF","#0096C7","#2DC653","#E63946","#F77F00","#6A4C93","#457B9D"];
 
+// ═══ ALL SOCIAL PLATFORMS ═══
+const SOCIAL_PLATFORMS = [
+  {key:'linkedin',label:'LinkedIn',icon:'in',color:'#0A66C2'},
+  {key:'twitter',label:'Twitter / X',icon:'𝕏',color:'#1DA1F2'},
+  {key:'youtube',label:'YouTube',icon:'▶',color:'#FF0000'},
+  {key:'instagram',label:'Instagram',icon:'📷',color:'#E4405F'},
+  {key:'facebook',label:'Facebook',icon:'f',color:'#1877F2'},
+  {key:'tiktok',label:'TikTok',icon:'♪',color:'#010101'},
+  {key:'github',label:'GitHub',icon:'⌨',color:'#333333'},
+  {key:'website',label:'Website',icon:'🌐',color:'#00BE99'},
+];
+
 // ═══ SUPABASE CLIENT ═══
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 const SUPABASE_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
@@ -25,7 +37,7 @@ const saveAccounts = async (accountsList) => {
       // Sync users for this account
       for (const u of (acct.users || [])) {
         const { data: eu } = await sb.from('users').select('id').eq('id', u.id).single();
-        const row = { id: u.id, account_id: acct.id, name: u.name, email: u.email, password_hash: u.password, role: u.role, phone: u.phone || '' };
+        const row = { id: u.id, account_id: acct.id, name: u.name, email: u.email, password_hash: u.password, role: u.role, phone: u.phone || '', speaker_id: u.speakerId || null };
         if (eu) await sb.from('users').update(row).eq('id', u.id);
         else await sb.from('users').insert(row);
       }
@@ -43,7 +55,7 @@ const loadAccounts = async () => {
       const { data: users } = await sb.from('users').select('*').eq('account_id', a.id);
       result.push({
         id: a.id, name: a.name,
-        users: (users || []).map(u => ({ id: u.id, email: u.email, password: u.password_hash, name: u.name, role: u.role, phone: u.phone || '' }))
+        users: (users || []).map(u => ({ id: u.id, email: u.email, password: u.password_hash, name: u.name, role: u.role, phone: u.phone || '', speakerId: u.speaker_id || null }))
       });
     }
     return result;
@@ -174,12 +186,12 @@ const DEFAULT_SESSION_TYPES = [
 ];
 const DEFAULT_TAGS = [{id:"tag1",label:"AI/ML",color:"#00BE99"},{id:"tag2",label:"Design",color:"#0096C7"},{id:"tag3",label:"Ethics",color:"#E63946"},{id:"tag4",label:"DevOps",color:"#2DC653"},{id:"tag5",label:"Leadership",color:"#E9C46A"}];
 const SEED_SPEAKERS = [
-  {id:"s1",name:"Dr. Amara Chen",title:"Chief Research Scientist",org:"QuantumAI Labs",email:"amara@quantumai.io",bio:"Pioneer in quantum machine learning.",photo:null,color:"#00BE99",social:{twitter:"",linkedin:"",website:""}},
-  {id:"s2",name:"Marcus Okafor",title:"Senior Ethics Researcher",org:"AI Ethics Foundation",email:"marcus@aief.org",bio:"Author of 'Code With Conscience'.",photo:null,color:"#7B2CBF",social:{twitter:"",linkedin:"",website:""}},
-  {id:"s3",name:"Lina Vasquez",title:"Design Systems Director",org:"Figma",email:"lina@figma.com",bio:"Scalable design infrastructure leader.",photo:null,color:"#0096C7",social:{twitter:"",linkedin:"",website:""}},
-  {id:"s4",name:"Raj Patel",title:"VP of Engineering",org:"CloudScale",email:"raj@cloudscale.dev",bio:"Cloud-native developer tools.",photo:null,color:"#2DC653",social:{twitter:"",linkedin:"",website:""}},
-  {id:"s5",name:"Sofia Müller",title:"Head of Product",org:"DataPipe",email:"sofia@datapipe.io",bio:"B2B SaaS product leader.",photo:null,color:"#E63946",social:{twitter:"",linkedin:"",website:""}},
-  {id:"s6",name:"James Wright",title:"CTO",org:"NeuralForge",email:"james@neuralforge.ai",bio:"Deep learning infrastructure architect.",photo:null,color:"#F77F00",social:{twitter:"",linkedin:"",website:""}},
+  {id:"s1",name:"Dr. Amara Chen",title:"Chief Research Scientist",org:"QuantumAI Labs",email:"amara@quantumai.io",bio:"Pioneer in quantum machine learning.",photo:null,color:"#00BE99",social:{twitter:"",linkedin:"",website:"",youtube:"",instagram:"",facebook:"",tiktok:"",github:""}},
+  {id:"s2",name:"Marcus Okafor",title:"Senior Ethics Researcher",org:"AI Ethics Foundation",email:"marcus@aief.org",bio:"Author of 'Code With Conscience'.",photo:null,color:"#7B2CBF",social:{twitter:"",linkedin:"",website:"",youtube:"",instagram:"",facebook:"",tiktok:"",github:""}},
+  {id:"s3",name:"Lina Vasquez",title:"Design Systems Director",org:"Figma",email:"lina@figma.com",bio:"Scalable design infrastructure leader.",photo:null,color:"#0096C7",social:{twitter:"",linkedin:"",website:"",youtube:"",instagram:"",facebook:"",tiktok:"",github:""}},
+  {id:"s4",name:"Raj Patel",title:"VP of Engineering",org:"CloudScale",email:"raj@cloudscale.dev",bio:"Cloud-native developer tools.",photo:null,color:"#2DC653",social:{twitter:"",linkedin:"",website:"",youtube:"",instagram:"",facebook:"",tiktok:"",github:""}},
+  {id:"s5",name:"Sofia Müller",title:"Head of Product",org:"DataPipe",email:"sofia@datapipe.io",bio:"B2B SaaS product leader.",photo:null,color:"#E63946",social:{twitter:"",linkedin:"",website:"",youtube:"",instagram:"",facebook:"",tiktok:"",github:""}},
+  {id:"s6",name:"James Wright",title:"CTO",org:"NeuralForge",email:"james@neuralforge.ai",bio:"Deep learning infrastructure architect.",photo:null,color:"#F77F00",social:{twitter:"",linkedin:"",website:"",youtube:"",instagram:"",facebook:"",tiktok:"",github:""}},
 ];
 const SEED_SESSIONS = [
   {id:"ss1",title:"Opening Keynote: The Quantum Frontier",description:"Where quantum computing meets practical AI.",track:"Main Stage",startTime:"09:00",endTime:"10:00",date:"2026-03-15",speakers:["s1"],type:"keynote",room:"Grand Ballroom",tags:["tag1"],breakoutNum:0,signups:[]},
@@ -217,7 +229,12 @@ const COLOR_PRESETS = {
 // Default owner account + demo client account
 const SEED_ACCOUNTS_LIST = [
   {id:"acct-owner",name:"Platform Owner",users:[{id:"u-owner",email:"owner@eventide.io",password:"owner123",name:"Platform Owner",role:"owner"}]},
-  {id:"acct-demo",name:"TechForward Inc.",users:[{id:"u-admin",email:"admin@eventide.io",password:"admin123",name:"Admin User",role:"admin"},{id:"u-editor",email:"editor@eventide.io",password:"editor123",name:"Editor User",role:"editor"},{id:"u-att1",email:"attendee@eventide.io",password:"attendee123",name:"Demo Attendee",role:"attendee"}]},
+  {id:"acct-demo",name:"TechForward Inc.",users:[
+    {id:"u-admin",email:"admin@eventide.io",password:"admin123",name:"Admin User",role:"admin"},
+    {id:"u-editor",email:"editor@eventide.io",password:"editor123",name:"Editor User",role:"editor"},
+    {id:"u-speaker",email:"amara@quantumai.io",password:"speaker123",name:"Dr. Amara Chen",role:"speaker",speakerId:"s1"},
+    {id:"u-att1",email:"attendee@eventide.io",password:"attendee123",name:"Demo Attendee",role:"attendee"},
+  ]},
 ];
 
 const I={
@@ -247,6 +264,8 @@ const I={
   building:<svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-4"/><path d="M9 9h1M9 13h1M9 17h1"/></svg>,
   key:<svg width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 11-7.778 7.778 5.5 5.5 0 017.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>,
   mail:<svg width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 7L2 7"/></svg>,
+  menu:<svg width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M3 12h18M3 6h18M3 18h18"/></svg>,
+  link:<svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>,
 };
 
 const CSS = `
@@ -260,7 +279,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--t1);-webkit-font-s
 .login-sub{text-align:center;color:var(--t3);font-size:12px;letter-spacing:2px;text-transform:uppercase;margin-bottom:28px}
 .login-err{background:rgba(239,35,60,.1);border:1px solid rgba(239,35,60,.3);border-radius:var(--rs);padding:8px 12px;font-size:12px;color:var(--err);margin-bottom:14px}
 .app{display:flex;height:100vh;overflow:hidden}
-.sb{width:230px;min-width:230px;background:var(--s1);border-right:1px solid var(--b1);display:flex;flex-direction:column;padding:20px 0;overflow-y:auto;flex-shrink:0}.sb::-webkit-scrollbar{width:0}
+.sb{width:230px;min-width:230px;background:var(--s1);border-right:1px solid var(--b1);display:flex;flex-direction:column;padding:20px 0;overflow-y:auto;flex-shrink:0;transition:transform .25s ease}.sb::-webkit-scrollbar{width:0}
 .sb-brand{padding:0 20px 24px;font-family:var(--fontD);font-size:20px;font-weight:700;background:linear-gradient(135deg,var(--acc),#00E5B8);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
 .sb-brand small{display:block;font-family:var(--font);font-size:10px;letter-spacing:2.5px;text-transform:uppercase;-webkit-text-fill-color:var(--t3);margin-top:3px;font-weight:500}
 .sb-sec{padding:0 10px;margin-bottom:1px}.sb-sl{font-size:9px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:2px;padding:14px 12px 5px}
@@ -283,8 +302,8 @@ body{font-family:var(--font);background:var(--bg);color:var(--t1);-webkit-font-s
 .fi:focus,.fsel:focus,.fta:focus{border-color:var(--acc)}.fta{min-height:70px;resize:vertical}.fsel{cursor:pointer}
 .frow{display:flex;gap:10px}.frow>*{flex:1}
 .factions{display:flex;gap:8px;justify-content:flex-end;margin-top:20px;padding-top:16px;border-top:1px solid var(--b1)}
-.mo{position:fixed;inset:0;background:rgba(0,0,0,.65);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;z-index:100;animation:fadeIn .15s}
-.moc{background:var(--s1);border:1px solid var(--b1);border-radius:var(--rl);width:560px;max-width:95vw;max-height:88vh;overflow-y:auto;box-shadow:0 24px 48px rgba(0,0,0,.5);animation:slideUp .25s cubic-bezier(.16,1,.3,1)}
+.mo{position:fixed;inset:0;background:rgba(0,0,0,.65);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;z-index:100;animation:fadeIn .15s;padding:16px}
+.moc{background:var(--s1);border:1px solid var(--b1);border-radius:var(--rl);width:560px;max-width:100%;max-height:88vh;overflow-y:auto;box-shadow:0 24px 48px rgba(0,0,0,.5);animation:slideUp .25s cubic-bezier(.16,1,.3,1)}
 .moc::-webkit-scrollbar{width:4px}.moc::-webkit-scrollbar-thumb{background:var(--s3);border-radius:2px}
 .moh{display:flex;align-items:center;justify-content:space-between;padding:20px 24px 0}.mot{font-family:var(--fontD);font-size:18px;font-weight:700}.mob{padding:16px 24px 24px}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}@keyframes slideUp{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:none}}
@@ -296,7 +315,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--t1);-webkit-font-s
 .pi{flex:1;min-width:0}.pn{font-weight:600;font-size:13px;display:flex;align-items:center;gap:8px}.pd{color:var(--t2);font-size:11px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pa{display:flex;gap:3px;opacity:0;transition:opacity .15s}.pc:hover .pa{opacity:1}
 .tag{display:inline-flex;align-items:center;font-size:10px;font-weight:700;padding:3px 9px;border-radius:20px;text-transform:uppercase;letter-spacing:.4px}
-.sbar{display:flex;align-items:center;gap:7px;background:var(--s2);border:1px solid var(--b1);border-radius:var(--rs);padding:7px 12px;color:var(--t2);max-width:240px}
+.sbar{display:flex;align-items:center;gap:7px;background:var(--s2);border:1px solid var(--b1);border-radius:var(--rs);padding:7px 12px;color:var(--t2);max-width:240px;width:100%}
 .sbar input{background:none;border:none;color:var(--t1);font-family:var(--font);font-size:12px;outline:none;width:100%}.sbar input::placeholder{color:var(--t3)}
 .sgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:28px}
 .sc{background:var(--s1);border:1px solid var(--b1);border-radius:var(--r);padding:16px 18px;min-width:0}
@@ -308,10 +327,21 @@ body{font-family:var(--font);background:var(--bg);color:var(--t1);-webkit-font-s
 .cdot{width:28px;height:28px;border-radius:50%;cursor:pointer;transition:all .15s;border:2px solid transparent}.cdot:hover{transform:scale(1.15)}.cdot.sel{border-color:#fff;box-shadow:0 0 0 2px var(--bg)}
 .tl-time{font-size:12px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;display:flex;align-items:center;gap:8px}.tl-time::after{content:'';flex:1;height:1px;background:var(--b1)}
 .toggle{width:40px;height:22px;border-radius:11px;background:var(--s3);cursor:pointer;position:relative;transition:background .2s;flex-shrink:0}.toggle.on{background:var(--acc)}.toggle::after{content:'';position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .2s}.toggle.on::after{transform:translateX(18px)}
-.af{border:1px solid var(--b1);border-radius:var(--rl);overflow:hidden;overflow-x:auto;background:var(--s2)}.af iframe{border:none;width:100%;min-width:600px;min-height:600px}
+.af{border:1px solid var(--b1);border-radius:var(--rl);overflow:hidden;overflow-x:auto;background:var(--s2)}.af iframe{border:none;width:100%;min-width:300px;min-height:600px}
 .save-toast{position:fixed;bottom:20px;right:20px;background:var(--ok);color:#fff;padding:10px 20px;border-radius:var(--rs);font-size:13px;font-weight:600;z-index:200;animation:slideUp .3s;box-shadow:0 4px 16px rgba(0,0,0,.3)}
 .role-badge{font-size:9px;font-weight:700;padding:2px 6px;border-radius:4px;text-transform:uppercase;letter-spacing:.5px}
-@media(max-width:900px){.sb{width:56px;min-width:56px;padding:16px 0}.sb-brand,.sb-sl,.ni span,.ni .badge,.sb-footer span,.sb-footer .pd{display:none}.ni{justify-content:center;padding:12px}.sgrid{grid-template-columns:repeat(2,1fr)}.cgrid{grid-template-columns:1fr}.mn{padding:16px}.ph{flex-direction:column}}
+.mobile-header{display:none;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--s1);border-bottom:1px solid var(--b1);position:sticky;top:0;z-index:50}
+.sb-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:59}
+.social-pill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:16px;font-size:10px;font-weight:600;text-decoration:none;transition:all .15s;border:1px solid var(--b1);color:var(--t2)}.social-pill:hover{border-color:var(--acc);color:var(--t1)}
+@media(max-width:900px){
+  .mobile-header{display:flex}
+  .sb-overlay.open{display:block}
+  .sb{position:fixed;top:0;left:0;bottom:0;z-index:60;transform:translateX(-100%);width:260px;min-width:260px}
+  .sb.open{transform:translateX(0)}
+  .sgrid{grid-template-columns:repeat(2,1fr)}.cgrid{grid-template-columns:1fr}
+  .mn{padding:16px;padding-top:0}
+  .ph{flex-direction:column}
+}
 @media(max-width:600px){.sgrid{grid-template-columns:1fr}.frow{flex-direction:column}}
 `;
 
@@ -354,6 +384,7 @@ function LoginScreen({accountsList, onLogin, onRegister}) {
       <div style={{fontWeight:700,marginBottom:4}}>Demo Accounts:</div>
       <div>Owner: owner@eventide.io / owner123</div>
       <div>Admin: admin@eventide.io / admin123</div>
+      <div>Speaker: amara@quantumai.io / speaker123</div>
       <div>Attendee: attendee@eventide.io / attendee123</div>
     </div>
   </div></div>;
@@ -367,17 +398,49 @@ function STag({type,types}){const t=(types||[]).find(x=>x.value===type);if(!t)re
 function CTag({tag}){if(!tag)return null;return <span className="tag" style={{background:`${tag.color}22`,color:tag.color}}>{tag.label}</span>}
 function TTag({ticket}){const m={VIP:['var(--acc)','rgba(0,190,153,.12)'],General:['var(--acc2)','rgba(123,44,191,.12)'],Student:['var(--acc3)','rgba(0,150,199,.12)']};const[c,bg]=m[ticket]||['var(--t2)','var(--s3)'];return <span className="tag" style={{color:c,background:bg}}>{ticket}</span>}
 function Toggle({val,onChange,label}){return <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'6px 0'}}><span style={{fontSize:12,color:'var(--t2)'}}>{label}</span><div className={`toggle${val?' on':''}`} onClick={()=>onChange(!val)}/></div>}
-function RoleBadge({role}){const m={owner:['#FFD166','rgba(255,209,102,.15)'],admin:['var(--acc)','rgba(0,190,153,.12)'],editor:['var(--acc3)','rgba(0,150,199,.12)'],attendee:['#F77F00','rgba(247,127,0,.12)']};const[c,bg]=m[role]||['var(--t2)','var(--s3)'];return <span className="role-badge" style={{color:c,background:bg}}>{role}</span>}
+function RoleBadge({role}){const m={owner:['#FFD166','rgba(255,209,102,.15)'],admin:['var(--acc)','rgba(0,190,153,.12)'],editor:['var(--acc3)','rgba(0,150,199,.12)'],speaker:['#F77F00','rgba(247,127,0,.12)'],attendee:['#9B59B6','rgba(155,89,182,.12)']};const[c,bg]=m[role]||['var(--t2)','var(--s3)'];return <span className="role-badge" style={{color:c,background:bg}}>{role}</span>}
+
+// ═══ SPEAKER INFO POPOUT ═══
+function SpeakerPopout({speaker,onClose}){
+  if(!speaker)return null;
+  const soc=speaker.social||{};
+  const links=SOCIAL_PLATFORMS.filter(p=>soc[p.key]).map(p=>({...p,url:soc[p.key]}));
+  return <Modal title="Speaker Info" onClose={onClose} wide>
+    <div style={{display:'flex',gap:16,alignItems:'flex-start',flexWrap:'wrap'}}>
+      <Initials name={speaker.name} color={speaker.color} photo={speaker.photo} size={72}/>
+      <div style={{flex:1,minWidth:200}}>
+        <div style={{fontFamily:'var(--fontD)',fontSize:20,fontWeight:700}}>{speaker.name}</div>
+        {speaker.title&&<div style={{fontSize:13,color:'var(--acc)',fontWeight:600,marginTop:2}}>{speaker.title}</div>}
+        {speaker.org&&<div style={{fontSize:12,color:'var(--t2)',marginTop:1}}>{speaker.org}</div>}
+        {speaker.email&&<div style={{fontSize:11,color:'var(--t3)',marginTop:4}}>{speaker.email}</div>}
+      </div>
+    </div>
+    {speaker.bio&&<div style={{fontSize:13,color:'var(--t2)',lineHeight:1.7,marginTop:16,padding:14,background:'var(--s2)',borderRadius:'var(--rs)'}}>{speaker.bio}</div>}
+    {links.length>0&&<div style={{marginTop:16}}>
+      <div style={{fontSize:10,fontWeight:700,color:'var(--t3)',textTransform:'uppercase',letterSpacing:1,marginBottom:8}}>Connect</div>
+      <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+        {links.map(l=><a key={l.key} href={l.url.startsWith('http')?l.url:`https://${l.url}`} target="_blank" rel="noopener noreferrer" className="social-pill" style={{background:`${l.color}12`,borderColor:`${l.color}33`}}>
+          <span style={{fontWeight:800,fontSize:12}}>{l.icon}</span>
+          <span>{l.label}</span>
+          {I.link}
+        </a>)}
+      </div>
+    </div>}
+  </Modal>;
+}
 
 // ═══ FORMS ═══
 function SpeakerForm({speaker,onSave,onClose}){
-  const[f,setF]=useState(speaker||{name:'',title:'',org:'',email:'',bio:'',photo:null,color:AVATAR_COLORS[Math.floor(Math.random()*AVATAR_COLORS.length)],social:{twitter:'',linkedin:'',website:''}});
+  const[f,setF]=useState(speaker||{name:'',title:'',org:'',email:'',bio:'',photo:null,color:AVATAR_COLORS[Math.floor(Math.random()*AVATAR_COLORS.length)],social:{twitter:'',linkedin:'',website:'',youtube:'',instagram:'',facebook:'',tiktok:'',github:''}});
   const set=(k,v)=>setF(p=>({...p,[k]:v}));const setSoc=(k,v)=>setF(p=>({...p,social:{...(p.social||{}),[k]:v}}));
-  return <><div style={{display:'flex',gap:20,alignItems:'flex-start',marginBottom:16}}><PhotoUpload photo={f.photo} onChange={v=>set('photo',v)}/><div style={{flex:1}}><div className="fg"><label className="fl">Name *</label><input className="fi" value={f.name} onChange={e=>set('name',e.target.value)}/></div><div className="fg"><label className="fl">Title</label><input className="fi" value={f.title} onChange={e=>set('title',e.target.value)}/></div></div></div>
+  return <><div style={{display:'flex',gap:20,alignItems:'flex-start',marginBottom:16,flexWrap:'wrap'}}><PhotoUpload photo={f.photo} onChange={v=>set('photo',v)}/><div style={{flex:1,minWidth:200}}><div className="fg"><label className="fl">Name *</label><input className="fi" value={f.name} onChange={e=>set('name',e.target.value)}/></div><div className="fg"><label className="fl">Title</label><input className="fi" value={f.title} onChange={e=>set('title',e.target.value)}/></div></div></div>
     <div className="frow"><div className="fg"><label className="fl">Org</label><input className="fi" value={f.org} onChange={e=>set('org',e.target.value)}/></div><div className="fg"><label className="fl">Email</label><input className="fi" value={f.email} onChange={e=>set('email',e.target.value)}/></div></div>
     <div className="fg"><label className="fl">Bio</label><textarea className="fta" value={f.bio} onChange={e=>set('bio',e.target.value)}/></div>
-    <div className="frow"><div className="fg"><label className="fl">Twitter/X</label><input className="fi" value={f.social?.twitter||''} onChange={e=>setSoc('twitter',e.target.value)}/></div><div className="fg"><label className="fl">LinkedIn</label><input className="fi" value={f.social?.linkedin||''} onChange={e=>setSoc('linkedin',e.target.value)}/></div></div>
-    <div className="fg"><label className="fl">Website</label><input className="fi" value={f.social?.website||''} onChange={e=>setSoc('website',e.target.value)}/></div>
+    <div style={{fontSize:10,fontWeight:700,color:'var(--t3)',textTransform:'uppercase',letterSpacing:1,marginBottom:8,marginTop:4}}>Social Links</div>
+    <div className="frow"><div className="fg"><label className="fl">LinkedIn</label><input className="fi" value={f.social?.linkedin||''} onChange={e=>setSoc('linkedin',e.target.value)} placeholder="https://linkedin.com/in/..."/></div><div className="fg"><label className="fl">Twitter / X</label><input className="fi" value={f.social?.twitter||''} onChange={e=>setSoc('twitter',e.target.value)} placeholder="https://x.com/..."/></div></div>
+    <div className="frow"><div className="fg"><label className="fl">YouTube</label><input className="fi" value={f.social?.youtube||''} onChange={e=>setSoc('youtube',e.target.value)} placeholder="https://youtube.com/@..."/></div><div className="fg"><label className="fl">Instagram</label><input className="fi" value={f.social?.instagram||''} onChange={e=>setSoc('instagram',e.target.value)} placeholder="https://instagram.com/..."/></div></div>
+    <div className="frow"><div className="fg"><label className="fl">Facebook</label><input className="fi" value={f.social?.facebook||''} onChange={e=>setSoc('facebook',e.target.value)} placeholder="https://facebook.com/..."/></div><div className="fg"><label className="fl">TikTok</label><input className="fi" value={f.social?.tiktok||''} onChange={e=>setSoc('tiktok',e.target.value)} placeholder="https://tiktok.com/@..."/></div></div>
+    <div className="frow"><div className="fg"><label className="fl">GitHub</label><input className="fi" value={f.social?.github||''} onChange={e=>setSoc('github',e.target.value)} placeholder="https://github.com/..."/></div><div className="fg"><label className="fl">Website</label><input className="fi" value={f.social?.website||''} onChange={e=>setSoc('website',e.target.value)} placeholder="https://..."/></div></div>
     <div className="fg"><label className="fl">Color</label><div className="cpicker">{AVATAR_COLORS.map(c=><div key={c} className={`cdot${f.color===c?' sel':''}`} style={{background:c}} onClick={()=>set('color',c)}/>)}<input type="color" value={f.color} onChange={e=>set('color',e.target.value)} style={{width:28,height:28,border:'none',borderRadius:'50%',cursor:'pointer',marginLeft:4}}/></div></div>
     <div className="factions"><button className="btn btn-s" onClick={onClose}>Cancel</button><button className="btn btn-p" onClick={()=>{if(f.name)onSave({...f,id:f.id||`s-${uid()}`})}}>{speaker?'Update':'Add'}</button></div></>;
 }
@@ -395,7 +458,16 @@ function SessionForm({session,speakers,sTypes,tags,onSave,onClose}){
 }
 function AttendeeForm({attendee,onSave,onClose}){const[f,setF]=useState(attendee||{name:'',email:'',ticket:'General',checkedIn:false});const set=(k,v)=>setF(p=>({...p,[k]:v}));return <><div className="frow"><div className="fg"><label className="fl">Name *</label><input className="fi" value={f.name} onChange={e=>set('name',e.target.value)}/></div><div className="fg"><label className="fl">Email</label><input className="fi" value={f.email} onChange={e=>set('email',e.target.value)}/></div></div><div className="fg"><label className="fl">Ticket</label><select className="fsel" value={f.ticket} onChange={e=>set('ticket',e.target.value)}><option>VIP</option><option>General</option><option>Student</option></select></div><div className="factions"><button className="btn btn-s" onClick={onClose}>Cancel</button><button className="btn btn-p" onClick={()=>{if(f.name)onSave({...f,id:f.id||`a-${uid()}`})}}>{attendee?'Update':'Add'}</button></div></>}
 function TypeTagForm({item,onSave,onClose,label}){const[f,setF]=useState(item||{value:'',label:'',color:'#6C63FF'});const set=(k,v)=>setF(p=>({...p,[k]:v}));return <><div className="frow"><div className="fg"><label className="fl">{label} *</label><input className="fi" value={f.label} onChange={e=>{set('label',e.target.value);if(!item)set('value',e.target.value.toLowerCase().replace(/[^a-z0-9]/g,''))}}/></div><div className="fg"><label className="fl">Key</label><input className="fi" value={f.value||''} onChange={e=>set('value',e.target.value)}/></div></div><div className="fg"><label className="fl">Color</label><div style={{display:'flex',gap:8,alignItems:'center'}}><input type="color" value={f.color} onChange={e=>set('color',e.target.value)} style={{width:32,height:32,border:'none',borderRadius:6,cursor:'pointer'}}/><input className="fi" value={f.color} onChange={e=>set('color',e.target.value)} style={{width:100}}/></div></div><div className="factions"><button className="btn btn-s" onClick={onClose}>Cancel</button><button className="btn btn-p" onClick={()=>{if(f.label)onSave({...f,id:f.id||`tag-${uid()}`,value:f.value||f.label.toLowerCase().replace(/[^a-z0-9]/g,'')})}}>{item?'Update':'Add'}</button></div></>}
-function UserForm({user,onSave,onClose,isOwner}){const[f,setF]=useState(user||{name:'',email:'',password:'',role:'editor'});const set=(k,v)=>setF(p=>({...p,[k]:v}));return <><div className="frow"><div className="fg"><label className="fl">Name *</label><input className="fi" value={f.name} onChange={e=>set('name',e.target.value)}/></div><div className="fg"><label className="fl">Email *</label><input className="fi" type="email" value={f.email} onChange={e=>set('email',e.target.value)}/></div></div><div className="fg"><label className="fl">{user?'New Password (leave blank to keep)':'Password *'}</label><input className="fi" type="password" value={f.password||''} onChange={e=>set('password',e.target.value)} placeholder={user?'Leave blank to keep current':''}/></div>{isOwner&&<div className="fg"><label className="fl">Role</label><select className="fsel" value={f.role} onChange={e=>set('role',e.target.value)}><option value="admin">Admin</option><option value="editor">Editor</option></select></div>}<div className="factions"><button className="btn btn-s" onClick={onClose}>Cancel</button><button className="btn btn-p" onClick={()=>{if(f.name&&f.email&&(user||f.password))onSave({...f,id:f.id||`u-${uid()}`,password:f.password||(user?.password||'')})}}>{user?'Update':'Add'} User</button></div></>}
+function UserForm({user,onSave,onClose,isOwner,speakers}){
+  const[f,setF]=useState(user||{name:'',email:'',password:'',role:'editor',speakerId:null});
+  const set=(k,v)=>setF(p=>({...p,[k]:v}));
+  return <><div className="frow"><div className="fg"><label className="fl">Name *</label><input className="fi" value={f.name} onChange={e=>set('name',e.target.value)}/></div><div className="fg"><label className="fl">Email *</label><input className="fi" type="email" value={f.email} onChange={e=>set('email',e.target.value)}/></div></div>
+    <div className="fg"><label className="fl">{user?'New Password (leave blank to keep)':'Password *'}</label><input className="fi" type="password" value={f.password||''} onChange={e=>set('password',e.target.value)} placeholder={user?'Leave blank to keep current':''}/></div>
+    {isOwner&&<div className="fg"><label className="fl">Role</label><select className="fsel" value={f.role} onChange={e=>set('role',e.target.value)}><option value="admin">Admin</option><option value="editor">Editor</option><option value="speaker">Speaker</option></select></div>}
+    {f.role==='speaker'&&speakers&&speakers.length>0&&<div className="fg"><label className="fl">Linked Speaker Profile</label><select className="fsel" value={f.speakerId||''} onChange={e=>set('speakerId',e.target.value||null)}><option value="">— None —</option>{speakers.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select><div style={{fontSize:10,color:'var(--t3)',marginTop:4}}>Links this user to a speaker profile so they can edit their own sessions.</div></div>}
+    <div className="factions"><button className="btn btn-s" onClick={onClose}>Cancel</button><button className="btn btn-p" onClick={()=>{if(f.name&&f.email&&(user||f.password))onSave({...f,id:f.id||`u-${uid()}`,password:f.password||(user?.password||'')})}}>{user?'Update':'Add'} User</button></div>
+  </>;
+}
 
 // ═══ AGENDA HTML GENERATOR ═══
 function genAgendaHTML(sessions,speakers,event,colors,layout,features,sTypes,tags) {
@@ -415,12 +487,12 @@ function genAgendaHTML(sessions,speakers,event,colors,layout,features,sTypes,tag
 
   const spkInline=(sids)=>sids.map(sid=>{const sp=speakers.find(x=>x.id===sid);if(!sp)return '';
     const ph=sp.photo?`<img src="${sp.photo}" style="width:28px;height:28px;min-width:28px;border-radius:50%;object-fit:cover;display:block"/>`:`<div style="width:28px;height:28px;min-width:28px;border-radius:50%;background:${sp.color};display:flex;align-items:center;justify-content:center;font-weight:700;font-size:10px;color:#fff;flex-shrink:0">${sp.name.split(' ').map(w=>w[0]).join('').slice(0,2)}</div>`;
-    return `<div style="display:inline-flex;align-items:center;gap:6px;margin-top:4px;margin-right:10px">${ph}<span style="font-size:${fs1};color:${c.text};font-weight:500">${sp.name}</span></div>`;}).join('');
+    return `<div style="display:inline-flex;align-items:center;gap:6px;margin-top:4px;margin-right:10px;cursor:pointer" onclick="event.stopPropagation();showSpeakerModal('${sp.id}')">${ph}<span style="font-size:${fs1};color:${c.text};font-weight:500;text-decoration:underline;text-decoration-color:${c.accent}40;text-underline-offset:2px">${sp.name}</span></div>`;}).join('');
 
   const spkFull=(sids)=>sids.map(sid=>{const sp=speakers.find(x=>x.id===sid);if(!sp)return '';
     const ph=sp.photo?`<img src="${sp.photo}" style="width:48px;height:48px;min-width:48px;border-radius:50%;object-fit:cover;display:block"/>`:`<div style="width:48px;height:48px;min-width:48px;border-radius:50%;background:${sp.color};display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;color:#fff;flex-shrink:0">${sp.name.split(' ').map(w=>w[0]).join('').slice(0,2)}</div>`;
-    const lnk=[sp.social?.twitter?`<a href="${sp.social.twitter}" target="_blank" style="color:${c.accent};text-decoration:none;font-size:11px">Twitter</a>`:'',sp.social?.linkedin?`<a href="${sp.social.linkedin}" target="_blank" style="color:${c.accent};text-decoration:none;font-size:11px">LinkedIn</a>`:'',sp.social?.website?`<a href="${sp.social.website}" target="_blank" style="color:${c.accent};text-decoration:none;font-size:11px">Website</a>`:''].filter(Boolean).join(' · ');
-    return `<div style="display:flex;gap:10px;align-items:flex-start;margin-bottom:8px;padding:10px;border-radius:${br};background:${c.surface2}">${ph}<div style="flex:1;min-width:0"><div style="font-weight:700;font-size:${fs0};color:${c.text}">${sp.name}</div>${sp.title?`<div style="font-size:${fs2};color:${c.accent};font-weight:600">${sp.title}${sp.org?' · '+sp.org:''}</div>`:''}${sp.bio?`<div style="font-size:${fs1};color:${c.textDim};line-height:1.5;margin-top:3px">${sp.bio}</div>`:''}${lnk?`<div style="margin-top:3px">${lnk}</div>`:''}</div></div>`;}).join('');
+    const soc=sp.social||{};const lnk=SOCIAL_PLATFORMS.filter(p=>soc[p.key]).map(p=>{const url=soc[p.key];const href=url.startsWith('http')?url:'https://'+url;return `<a href="${href}" target="_blank" rel="noopener" style="color:${c.accent};text-decoration:none;font-size:11px;padding:2px 8px;border-radius:12px;background:${c.accent}12;border:1px solid ${c.accent}33">${p.icon} ${p.label}</a>`}).join(' ');
+    return `<div style="display:flex;gap:10px;align-items:flex-start;margin-bottom:8px;padding:10px;border-radius:${br};background:${c.surface2};cursor:pointer" onclick="event.stopPropagation();showSpeakerModal('${sp.id}')">${ph}<div style="flex:1;min-width:0"><div style="font-weight:700;font-size:${fs0};color:${c.text}">${sp.name}</div>${sp.title?`<div style="font-size:${fs2};color:${c.accent};font-weight:600">${sp.title}${sp.org?' · '+sp.org:''}</div>`:''}${sp.bio?`<div style="font-size:${fs1};color:${c.textDim};line-height:1.5;margin-top:3px">${sp.bio}</div>`:''}${lnk?`<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px">${lnk}</div>`:''}</div></div>`;}).join('');
 
   const typeColor=(type)=>(sTypes||[]).find(x=>x.value===type)?.color||c.accent;
   const signupBtn=`<button onclick="event.stopPropagation();this.disabled=true;this.textContent='Signed Up \\u2713';this.style.opacity='.6'" style="margin-top:8px;padding:5px 14px;border-radius:${br};border:1px solid ${c.accent};background:transparent;color:${c.accent};font-size:11px;font-weight:600;cursor:pointer;font-family:inherit">Sign Up</button>`;
@@ -517,13 +589,28 @@ function genAgendaHTML(sessions,speakers,event,colors,layout,features,sTypes,tag
 <style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:${c.fontBody};background:${c.bg};color:${c.text};-webkit-font-smoothing:antialiased;padding:${layout.padding};max-width:${layout.maxWidth};margin:0 auto}
 .agenda-card{transition:transform .15s,opacity .15s}.agenda-card:hover{transform:translateY(-1px)}
 .agenda-card.hidden{display:none!important}.time-slot.hidden{display:none!important}
-@media(max-width:480px){body{padding:12px}div[style*="grid-template-columns"]{grid-template-columns:1fr!important}}</style>
+.speaker-modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:1000;animation:fadeIn .15s;padding:16px}
+.speaker-modal{background:${c.surface};border:1px solid ${c.border};border-radius:16px;max-width:480px;width:100%;max-height:85vh;overflow-y:auto;box-shadow:0 24px 48px rgba(0,0,0,.4);animation:slideUp .25s ease;padding:24px}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}@keyframes slideUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@media(max-width:600px){body{padding:12px}div[style*="grid-template-columns"]{grid-template-columns:1fr!important}.agenda-card{padding:12px 14px!important}.speaker-modal{max-width:100%;margin:8px;padding:16px}}</style>
 <script>
+var speakerData=${JSON.stringify(speakers.map(sp=>({id:sp.id,name:sp.name,title:sp.title||'',org:sp.org||'',email:sp.email||'',bio:sp.bio||'',photo:sp.photo||'',color:sp.color||'#00BE99',social:sp.social||{}})))};
 var currentTagFilter='';
 function filterAgenda(){var q=(document.getElementById('agenda-search')?.value||'').toLowerCase();document.querySelectorAll('.agenda-card').forEach(function(el){var matchSearch=!q||(el.getAttribute('data-title')||'').includes(q)||(el.getAttribute('data-tags')||'').includes(q);var matchTag=!currentTagFilter||(el.getAttribute('data-tags')||'').includes(currentTagFilter);el.style.display=(matchSearch&&matchTag)?'':'none'});updateSlotVisibility()}
 function filterByTag(tag){currentTagFilter=tag;document.querySelectorAll('.tag-btn').forEach(function(b){b.style.opacity=b.getAttribute('data-tag')===tag||(!tag&&!b.getAttribute('data-tag'))?'1':'.5'});filterAgenda()}
 function updateSlotVisibility(){document.querySelectorAll('.time-slot').forEach(function(slot){var cards=slot.querySelectorAll('.agenda-card');var anyVisible=false;cards.forEach(function(c){if(c.style.display!=='none')anyVisible=true});slot.style.display=anyVisible?'':'none'})}
 function sortAgenda(by){var c=document.getElementById('agenda-body');if(!c)return;var cards=[].slice.call(c.querySelectorAll('.agenda-card'));cards.sort(function(a,b){if(by==='title')return(a.getAttribute('data-title')||'').localeCompare(b.getAttribute('data-title')||'');if(by==='type')return(a.getAttribute('data-type')||'').localeCompare(b.getAttribute('data-type')||'');if(by==='breakout')return(parseInt(a.getAttribute('data-breakout'))||0)-(parseInt(b.getAttribute('data-breakout'))||0);return(a.getAttribute('data-time')||'').localeCompare(b.getAttribute('data-time')||'')});cards.forEach(function(x){c.appendChild(x)})}
+function showSpeakerModal(id){
+  if(typeof event!=='undefined')event.stopPropagation();
+  var sp=speakerData.find(function(s){return s.id===id});if(!sp)return;
+  var platforms=[{k:'linkedin',l:'LinkedIn',i:'in'},{k:'twitter',l:'Twitter/X',i:'𝕏'},{k:'youtube',l:'YouTube',i:'▶'},{k:'instagram',l:'Instagram',i:'📷'},{k:'facebook',l:'Facebook',i:'f'},{k:'tiktok',l:'TikTok',i:'♪'},{k:'github',l:'GitHub',i:'⌨'},{k:'website',l:'Website',i:'🌐'}];
+  var soc=sp.social||{};var links=platforms.filter(function(p){return soc[p.k]}).map(function(p){var url=soc[p.k];if(url.indexOf('http')!==0)url='https://'+url;return '<a href="'+url+'" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:14px;font-size:11px;font-weight:600;text-decoration:none;background:${c.accent}18;color:${c.accent};border:1px solid ${c.accent}33">'+p.i+' '+p.l+'</a>'}).join(' ');
+  var ph=sp.photo?'<img src="'+sp.photo+'" style="width:64px;height:64px;border-radius:50%;object-fit:cover"/>':'<div style="width:64px;height:64px;border-radius:50%;background:'+sp.color+';display:flex;align-items:center;justify-content:center;font-weight:700;font-size:20px;color:#fff">'+sp.name.split(' ').map(function(w){return w[0]}).join('').slice(0,2)+'</div>';
+  var html='<div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap">'+ph+'<div style="flex:1;min-width:160px"><div style="font-size:18px;font-weight:700;color:${c.text}">'+sp.name+'</div>'+(sp.title?'<div style="font-size:13px;color:${c.accent};font-weight:600;margin-top:2px">'+sp.title+'</div>':'')+(sp.org?'<div style="font-size:12px;color:${c.textDim}">'+sp.org+'</div>':'')+'</div><button onclick="closeSpeakerModal()" style="background:none;border:none;color:${c.textDim};font-size:20px;cursor:pointer;padding:4px">&times;</button></div>'+(sp.bio?'<div style="font-size:13px;color:${c.textDim};line-height:1.7;margin-top:14px;padding:12px;background:${c.surface2};border-radius:10px">'+sp.bio+'</div>':'')+(links?'<div style="margin-top:14px"><div style="font-size:10px;font-weight:700;color:${c.textDim};text-transform:uppercase;letter-spacing:1px;margin-bottom:6px">Connect</div><div style="display:flex;flex-wrap:wrap;gap:6px">'+links+'</div></div>':'');
+  var overlay=document.createElement('div');overlay.className='speaker-modal-overlay';overlay.id='spk-modal';overlay.onclick=function(e){if(e.target===overlay)closeSpeakerModal()};
+  var modal=document.createElement('div');modal.className='speaker-modal';modal.innerHTML=html;overlay.appendChild(modal);document.body.appendChild(overlay);
+}
+function closeSpeakerModal(){var m=document.getElementById('spk-modal');if(m)m.remove()}
 </script></head><body>
 ${features.showHeader?`<div style="text-align:${layout.headerAlign};margin-bottom:${hGap}"><div style="font-family:${c.fontDisplay};font-size:${layout.density==='compact'?'22px':layout.density==='spacious'?'32px':'28px'};font-weight:700;color:${c.text};letter-spacing:-.5px">${event.name||"Event Agenda"}</div><div style="font-size:13px;color:${c.textDim};margin-top:6px">${event.location||""}${event.location&&event.date?" &middot; ":""}${event.date?new Date(event.date+"T12:00:00").toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"}):""}</div>${features.showEventDesc&&event.description?`<div style="font-size:14px;color:${c.textDim};margin-top:10px;line-height:1.6;max-width:600px;${layout.headerAlign==='center'?'margin-left:auto;margin-right:auto':''}">${event.description}</div>`:''}</div>`:''}
 ${searchBar}${tagFilter}${sortBar}
@@ -677,7 +764,7 @@ function LabelsPage({sTypes,setSTypes,tags,setTags,doSave}){
 }
 
 // ═══ USERS (per-account) ═══
-function UsersPage({acct,setAcct,curUser,doSave}){
+function UsersPage({acct,setAcct,curUser,doSave,speakers}){
   const[m,setM]=useState(null);const isAdm=curUser.role==='admin'||curUser.role==='owner';
   const save=u=>{const existing=acct.users.find(x=>x.id===u.id);setAcct(a=>({...a,users:existing?a.users.map(x=>x.id===u.id?u:x):[...a.users,u]}));setM(null);doSave()};
   const del=id=>{if(id===curUser.id)return;setAcct(a=>({...a,users:a.users.filter(x=>x.id!==id)}));doSave()};
@@ -685,13 +772,13 @@ function UsersPage({acct,setAcct,curUser,doSave}){
   return <div><div className="ph"><div><div className="pt">Team Members</div><div className="ps">{acct.users.length} users on {acct.name}</div></div>{isAdm&&<button className="btn btn-p" onClick={invite}>{I.mail} Invite User</button>}</div>
     <div className="lc"><div className="lh"><span className="lht">Users</span></div>
       {acct.users.map(u=><div key={u.id} className="li pc">
-        <div className="pav" style={{width:38,height:38,minWidth:38,background:u.role==='admin'?'var(--acc)':u.role==='owner'?'#FFD166':'var(--acc3)',fontSize:12}}>{u.name?.split(' ').map(w=>w[0]).join('').slice(0,2)}</div>
-        <div className="pi"><div className="pn">{u.name} <RoleBadge role={u.role}/>{u.id===curUser.id&&<span style={{fontSize:9,color:'var(--t3)'}}>(you)</span>}</div><div className="pd">{u.email}</div></div>
+        <div className="pav" style={{width:38,height:38,minWidth:38,background:u.role==='admin'?'var(--acc)':u.role==='owner'?'#FFD166':u.role==='speaker'?'#F77F00':'var(--acc3)',fontSize:12}}>{u.name?.split(' ').map(w=>w[0]).join('').slice(0,2)}</div>
+        <div className="pi"><div className="pn">{u.name} <RoleBadge role={u.role}/>{u.id===curUser.id&&<span style={{fontSize:9,color:'var(--t3)'}}>(you)</span>}{u.speakerId&&<span style={{fontSize:9,color:'var(--t3)',fontStyle:'italic'}}>linked</span>}</div><div className="pd">{u.email}</div></div>
         <div className="pa">{(isAdm||u.id===curUser.id)&&<button className="btn btn-g btn-sm" onClick={()=>setM(u)}>{I.edit}</button>}{isAdm&&u.id!==curUser.id&&<button className="btn btn-g btn-sm" style={{color:'var(--err)'}} onClick={()=>del(u.id)}>{I.trash}</button>}</div>
       </div>)}
     </div>
-    {m&&!m.invite&&<Modal title="Edit User" onClose={()=>setM(null)}><UserForm user={m} isOwner={isAdm} onSave={save} onClose={()=>setM(null)}/></Modal>}
-    {m?.invite&&<Modal title="Invite User" onClose={()=>setM(null)}><UserForm isOwner={isAdm} onSave={save} onClose={()=>setM(null)}/></Modal>}
+    {m&&!m.invite&&<Modal title="Edit User" onClose={()=>setM(null)}><UserForm user={m} isOwner={isAdm} speakers={speakers} onSave={save} onClose={()=>setM(null)}/></Modal>}
+    {m?.invite&&<Modal title="Invite User" onClose={()=>setM(null)}><UserForm isOwner={isAdm} speakers={speakers} onSave={save} onClose={()=>setM(null)}/></Modal>}
   </div>;
 }
 
@@ -909,6 +996,26 @@ function SettingsPage({event,setEvent,doSave}){
   </div>;
 }
 
+// ═══ SPEAKER: MY SESSIONS (edit only their linked sessions) ═══
+function SpeakerSessionsPage({sessions,speakers,setSessions,sTypes,tags,doSave,curUser}){
+  const speakerId=curUser.speakerId;
+  const mySessions=speakerId?sessions.filter(s=>(s.speakers||[]).includes(speakerId)):[];
+  const[modal,setModal]=useState(null);
+  const save=s=>{setSessions(p=>p.map(x=>x.id===s.id?s:x));setModal(null);doSave()};
+  const speaker=speakers.find(s=>s.id===speakerId);
+  return <div><div className="ph"><div><div className="pt">My Sessions</div><div className="ps">{mySessions.length} session{mySessions.length!==1?'s':''} assigned to you</div></div></div>
+    {!speakerId&&<div className="card" style={{textAlign:'center',padding:40,color:'var(--t3)'}}><div style={{fontSize:14,marginBottom:8}}>Your account is not linked to a speaker profile.</div><div style={{fontSize:12}}>Ask an admin to link your user account to your speaker profile in Team settings.</div></div>}
+    {speakerId&&mySessions.length===0&&<div className="card" style={{textAlign:'center',padding:40,color:'var(--t3)'}}><div style={{fontSize:14,marginBottom:8}}>No sessions assigned to you yet.</div></div>}
+    {mySessions.map(s=>{const spks=s.speakers.map(id=>speakers.find(x=>x.id===id)).filter(Boolean);const tc=(sTypes||[]).find(x=>x.value===s.type)?.color||'var(--acc)';
+      return <div key={s.id} className="card" style={{marginBottom:8,padding:0,overflow:'hidden',display:'flex'}}><div style={{width:4,background:tc,flexShrink:0}}/><div style={{padding:'12px 16px',flex:1,display:'flex',alignItems:'center',gap:12,flexWrap:'wrap'}}>
+        <div style={{minWidth:60,flexShrink:0}}><div style={{fontSize:13,fontWeight:700}}>{s.startTime}</div><div style={{fontSize:10,color:'var(--t3)'}}>{s.endTime}</div></div>
+        <div style={{flex:1,minWidth:160}}><div style={{display:'flex',alignItems:'center',gap:5,flexWrap:'wrap',marginBottom:2}}><STag type={s.type} types={sTypes}/>{s.track&&<span style={{fontSize:9,color:'var(--t3)',fontWeight:600}}>{s.track}</span>}</div><div style={{fontSize:13,fontWeight:600}}>{s.title}</div>{s.description&&<div style={{fontSize:11,color:'var(--t2)',marginTop:2}}>{s.description.slice(0,120)}{s.description.length>120?'...':''}</div>}</div>
+        <button className="btn btn-p btn-sm" onClick={()=>setModal(s)}>{I.edit} Edit</button>
+      </div></div>})}
+    {modal&&<Modal title="Edit Session" onClose={()=>setModal(null)} wide><SessionForm session={modal} speakers={speakers} sTypes={sTypes} tags={tags} onSave={save} onClose={()=>setModal(null)}/></Modal>}
+  </div>;
+}
+
 // ═══ APP ═══
 export default function App(){
   const[curUser,setCurUser]=useState(null);const[curAcct,setCurAcct]=useState(null);
@@ -918,10 +1025,10 @@ export default function App(){
   const[sessions,setSessions]=useState(SEED_SESSIONS);const[attendees,setAttendees]=useState(SEED_ATTENDEES);
   const[sTypes,setSTypes]=useState(DEFAULT_SESSION_TYPES);const[tags,setTags]=useState(DEFAULT_TAGS);
   const[aC,setAC]=useState(DEFAULT_COLORS);const[aL,setAL]=useState(DEFAULT_LAYOUT);const[aF,setAF]=useState(DEFAULT_FEATURES);
+  const[sidebarOpen,setSidebarOpen]=useState(false);
 
   useEffect(()=>{(async()=>{const al=await loadAccounts();if(al)setAccountsList(al);setLoaded(true)})()},[]);
 
-  // When account selected, load its data
   const loadAcct=useCallback(async(acct)=>{const d=await loadAcctData(acct.id);if(d){
     if(d.event)setEvent(d.event);else setEvent(SEED_EVENT);if(d.speakers)setSpeakers(d.speakers);else setSpeakers(SEED_SPEAKERS);
     if(d.sessions)setSessions(d.sessions);else setSessions(SEED_SESSIONS);if(d.attendees)setAttendees(d.attendees);else setAttendees(SEED_ATTENDEES);
@@ -934,14 +1041,13 @@ export default function App(){
 
   const doSave=useCallback(()=>{if(!curAcct)return;setTimeout(()=>{
     saveAcctData(curAcct.id,{event,speakers,sessions,attendees,sTypes,tags,aC,aL,aF});
-    // Also save updated users in accounts list
     saveAccounts(accountsList);flash();
   },50)},[curAcct,event,speakers,sessions,attendees,sTypes,tags,aC,aL,aF,accountsList]);
 
-  const handleLogin=(user,acct)=>{setCurUser(user);setCurAcct(acct);loadAcct(acct);setPage(user.role==='attendee'?'my-schedule':'dashboard')};
-  const handleLogout=()=>{setCurUser(null);setCurAcct(null);setPage('dashboard')};
+  const handleLogin=(user,acct)=>{setCurUser(user);setCurAcct(acct);loadAcct(acct);
+    setPage(user.role==='attendee'?'my-schedule':user.role==='speaker'?'speaker-sessions':'dashboard')};
+  const handleLogout=()=>{setCurUser(null);setCurAcct(null);setPage('dashboard');setSidebarOpen(false)};
 
-  // Keep accountsList in sync when curAcct changes users
   useEffect(()=>{if(curAcct)setAccountsList(p=>p.map(a=>a.id===curAcct.id?curAcct:a))},[curAcct]);
 
   if(!loaded)return <div style={{display:'flex',alignItems:'center',justifyContent:'center',height:'100vh',background:'var(--bg)'}}><style>{CSS}</style><div style={{color:'var(--t2)'}}>Loading...</div></div>;
@@ -957,9 +1063,11 @@ export default function App(){
     setTimeout(()=>{saveAcctData(updAcct.id,{event,speakers,sessions,attendees:[...attendees,newAtt],sTypes,tags,aC,aL,aF})},100);
   }}/></>;
 
-  const isOwner=curUser.role==='owner';const isAdmin=curUser.role==='admin'||isOwner;const isAttendee=curUser.role==='attendee';
+  const isOwner=curUser.role==='owner';const isAdmin=curUser.role==='admin'||isOwner;const isAttendee=curUser.role==='attendee';const isSpeaker=curUser.role==='speaker';
   const nav=isAttendee?[
     {section:'My Event'},{id:'my-schedule',label:'My Schedule',icon:I.dashboard},{id:'browse',label:'Browse Sessions',icon:I.layers},{id:'my-profile',label:'My Profile',icon:I.user},
+  ]:isSpeaker?[
+    {section:'My Event'},{id:'speaker-sessions',label:'My Sessions',icon:I.layers},{id:'speaker-profile',label:'My Profile',icon:I.user},
   ]:[
     {section:'Overview'},{id:'dashboard',label:'Dashboard',icon:I.dashboard},
     {section:'Manage'},{id:'sessions',label:'Sessions',icon:I.layers,count:sessions.length},{id:'speakers',label:'Speakers',icon:I.mic,count:speakers.length},{id:'attendees',label:'Attendees',icon:I.users,count:attendees.length},
@@ -970,10 +1078,18 @@ export default function App(){
     {section:''},{id:'settings',label:'Settings',icon:I.settings},
   ];
 
+  const navClick=(id)=>{setPage(id);setSidebarOpen(false)};
+
   return <><style>{CSS}</style>{toast&&<div className="save-toast">{I.check} {toast}</div>}
-    <div className="app"><nav className="sb">
+    <div className="mobile-header">
+      <button className="btn btn-g" onClick={()=>setSidebarOpen(true)}>{I.menu}</button>
+      <span style={{fontFamily:'var(--fontD)',fontWeight:700,fontSize:16,background:'linear-gradient(135deg,var(--acc),#00E5B8)',WebkitBackgroundClip:'text',WebkitTextFillColor:'transparent'}}>Eventide</span>
+      <div style={{width:32}}/>
+    </div>
+    <div className={`sb-overlay${sidebarOpen?' open':''}`} onClick={()=>setSidebarOpen(false)}/>
+    <div className="app"><nav className={`sb${sidebarOpen?' open':''}`}>
       <div className="sb-brand">Eventide<small>{curAcct?.name||'Event Manager'}</small></div>
-      {nav.map((n,i)=>{if(n.section!==undefined)return <div key={i} className="sb-sec"><div className="sb-sl">{n.section}</div></div>;return <div key={n.id} className="sb-sec"><div className={`ni${page===n.id?' act':''}`} onClick={()=>setPage(n.id)}>{n.icon}<span>{n.label}</span>{n.count!==undefined&&<span className="badge">{n.count}</span>}</div></div>})}
+      {nav.map((n,i)=>{if(n.section!==undefined)return <div key={i} className="sb-sec"><div className="sb-sl">{n.section}</div></div>;return <div key={n.id} className="sb-sec"><div className={`ni${page===n.id?' act':''}`} onClick={()=>navClick(n.id)}>{n.icon}<span>{n.label}</span>{n.count!==undefined&&<span className="badge">{n.count}</span>}</div></div>})}
       <div className="sb-footer">
         <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:6}}><div className="pav" style={{width:30,height:30,minWidth:30,background:'var(--acc2)',fontSize:10}}>{curUser.name?.split(' ').map(w=>w[0]).join('').slice(0,2)}</div><div style={{flex:1,minWidth:0}}><div style={{fontSize:11,fontWeight:600}}>{curUser.name}</div><div className="pd"><RoleBadge role={curUser.role}/></div></div></div>
         <button className="btn btn-g btn-sm" style={{width:'100%'}} onClick={handleLogout}>{I.logout}<span>Sign Out</span></button>
@@ -986,7 +1102,7 @@ export default function App(){
       {page==='attendees'&&<AttendeesPage attendees={attendees} setAttendees={setAttendees} doSave={doSave}/>}
       {page==='labels'&&<LabelsPage sTypes={sTypes} setSTypes={setSTypes} tags={tags} setTags={setTags} doSave={doSave}/>}
       {page==='agenda'&&<AgendaPage sessions={sessions} speakers={speakers} event={event} sTypes={sTypes} tags={tags} aC={aC} setAC={setAC} aL={aL} setAL={setAL} aF={aF} setAF={setAF} doSave={doSave} curAcct={curAcct}/>}
-      {page==='team'&&curAcct&&<UsersPage acct={curAcct} setAcct={setCurAcct} curUser={curUser} doSave={doSave}/>}
+      {page==='team'&&curAcct&&<UsersPage acct={curAcct} setAcct={setCurAcct} curUser={curUser} doSave={doSave} speakers={speakers}/>}
       {page==='integrations'&&<IntegrationsPage/>}
       {page==='profile'&&<ProfilePage curUser={curUser} acct={curAcct} setAcct={setCurAcct} setCurUser={setCurUser} doSave={doSave}/>}
       {page==='accounts'&&isOwner&&<OwnerAccountsPage accountsList={accountsList} setAccountsList={setAccountsList} doSaveAccts={doSaveAccts}/>}
@@ -994,6 +1110,8 @@ export default function App(){
       {page==='my-schedule'&&<AttendeeSchedulePage sessions={sessions} speakers={speakers} sTypes={sTypes} tags={tags} event={event} curUser={curUser} attendees={attendees} setAttendees={setAttendees} doSave={doSave}/>}
       {page==='browse'&&<AttendeeBrowsePage sessions={sessions} speakers={speakers} sTypes={sTypes} tags={tags} curUser={curUser} attendees={attendees} setAttendees={setAttendees} doSave={doSave}/>}
       {page==='my-profile'&&<AttendeeProfilePage curUser={curUser} acct={curAcct} setAcct={setCurAcct} setCurUser={setCurUser} doSave={doSave}/>}
+      {page==='speaker-sessions'&&<SpeakerSessionsPage sessions={sessions} speakers={speakers} setSessions={setSessions} sTypes={sTypes} tags={tags} doSave={doSave} curUser={curUser}/>}
+      {page==='speaker-profile'&&<ProfilePage curUser={curUser} acct={curAcct} setAcct={setCurAcct} setCurUser={setCurUser} doSave={doSave}/>}
     </main></div>
   </>;
 }
