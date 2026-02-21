@@ -96,9 +96,9 @@ async function loadAcctData(sb, acctId) {
 
   const { data: agData } = await sb
     .from("agenda_settings").select("*").eq("account_id", acctId).limit(1).single();
-  const aC = agData?.colors && Object.keys(agData.colors).length ? agData.colors : DEFAULT_COLORS;
-  const aL = agData?.layout && Object.keys(agData.layout).length ? agData.layout : DEFAULT_LAYOUT;
-  const aF = agData?.features && Object.keys(agData.features).length ? agData.features : DEFAULT_FEATURES;
+  const aC = { ...DEFAULT_COLORS, ...(agData?.colors || {}) };
+  const aL = { ...DEFAULT_LAYOUT, ...(agData?.layout || {}) };
+  const aF = { ...DEFAULT_FEATURES, ...(agData?.features || {}) };
 
   return { event, speakers, sessions, sTypes, tags, aC, aL, aF };
 }

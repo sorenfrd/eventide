@@ -167,9 +167,9 @@ const loadAcctData = async (acctId) => {
     const tags = (tgData || []).map(t => ({ id: t.id, label: t.label, color: t.color }));
     // Load agenda settings
     const { data: agData } = await sb.from('agenda_settings').select('*').eq('account_id', acctId).limit(1).single();
-    const aC = agData?.colors && Object.keys(agData.colors).length ? agData.colors : null;
-    const aL = agData?.layout && Object.keys(agData.layout).length ? agData.layout : null;
-    const aF = agData?.features && Object.keys(agData.features).length ? agData.features : null;
+    const aC = agData?.colors ? { ...DEFAULT_COLORS, ...agData.colors } : null;
+    const aL = agData?.layout ? { ...DEFAULT_LAYOUT, ...agData.layout } : null;
+    const aF = agData?.features ? { ...DEFAULT_FEATURES, ...agData.features } : null;
 
     // Only return data object if we actually found something
     const hasData = event || speakers.length || sessions.length || attendees.length;
