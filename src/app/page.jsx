@@ -1086,7 +1086,34 @@ export default function App(){
   const[aC,setAC]=useState(DEFAULT_COLORS);const[aL,setAL]=useState(DEFAULT_LAYOUT);const[aF,setAF]=useState(DEFAULT_FEATURES);
   const[sidebarOpen,setSidebarOpen]=useState(false);
 
-  useEffect(()=>{(async()=>{const al=await loadAccounts();if(al)setAccountsList(al);setLoaded(true)})()},[]);
+  useEffect(()=>{(async()=>{
+    const al=await loadAccounts();
+    const accts=al||SEED_ACCOUNTS_LIST;
+    if(al)setAccountsList(al);
+    // Restore session from localStorage
+    try{
+      const saved=localStorage.getItem('eventide_session');
+      if(saved){
+        const{userId,acctId}=JSON.parse(saved);
+        const acct=accts.find(a=>a.id===acctId);
+        if(acct){
+          const user=acct.users.find(u=>u.id===userId);
+          if(user){
+            setCurUser(user);setCurAcct(acct);
+            const d=await loadAcctData(acct.id);
+            if(d){
+              if(d.event)setEvent(d.event);if(d.speakers)setSpeakers(d.speakers);
+              if(d.sessions)setSessions(d.sessions);if(d.attendees)setAttendees(d.attendees);
+              if(d.sTypes)setSTypes(d.sTypes);if(d.tags)setTags(d.tags);
+              if(d.aC)setAC(d.aC);if(d.aL)setAL(d.aL);if(d.aF)setAF(d.aF);
+            }
+            setPage(user.role==='attendee'?'my-schedule':user.role==='speaker'?'speaker-sessions':'dashboard');
+          } else { localStorage.removeItem('eventide_session'); }
+        } else { localStorage.removeItem('eventide_session'); }
+      }
+    }catch(e){}
+    setLoaded(true);
+  })()},[]);
 
   const loadAcct=useCallback(async(acct)=>{const d=await loadAcctData(acct.id);if(d){
     if(d.event)setEvent(d.event);else setEvent(SEED_EVENT);if(d.speakers)setSpeakers(d.speakers);else setSpeakers(SEED_SPEAKERS);
@@ -1104,8 +1131,9 @@ export default function App(){
   },50)},[curAcct,event,speakers,sessions,attendees,sTypes,tags,aC,aL,aF,accountsList]);
 
   const handleLogin=(user,acct)=>{setCurUser(user);setCurAcct(acct);loadAcct(acct);
+    try{localStorage.setItem('eventide_session',JSON.stringify({userId:user.id,acctId:acct.id}))}catch(e){}
     setPage(user.role==='attendee'?'my-schedule':user.role==='speaker'?'speaker-sessions':'dashboard')};
-  const handleLogout=()=>{setCurUser(null);setCurAcct(null);setPage('dashboard');setSidebarOpen(false)};
+  const handleLogout=()=>{setCurUser(null);setCurAcct(null);setPage('dashboard');setSidebarOpen(false);try{localStorage.removeItem('eventide_session')}catch(e){}};
 
   useEffect(()=>{if(curAcct)setAccountsList(p=>p.map(a=>a.id===curAcct.id?curAcct:a))},[curAcct]);
 
