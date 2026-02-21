@@ -287,6 +287,7 @@ ${features.showHeader ? `<div style="text-align:${layout.headerAlign};margin-bot
 ${searchBar}${tagFilter}${sortBar}
 <div id="agenda-body">${bodyHTML}</div>
 ${features.showFooter ? `<div style="text-align:center;padding:${hGap} 0;font-size:11px;color:${c.textDim};border-top:1px solid ${c.border};margin-top:${secGap}">${features.footerText}</div>` : ""}
+<script>(function(){function send(){if(window.parent!==window){window.parent.postMessage({type:'eventide-resize',height:document.body.scrollHeight},'*')}}send();window.addEventListener('load',send);new MutationObserver(send).observe(document.body,{childList:true,subtree:true,attributes:true});window.addEventListener('resize',send)})()</script>
 </body></html>`;
 }
 

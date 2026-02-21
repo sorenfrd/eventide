@@ -616,6 +616,7 @@ ${features.showHeader?`<div style="text-align:${layout.headerAlign};margin-botto
 ${searchBar}${tagFilter}${sortBar}
 <div id="agenda-body">${bodyHTML}</div>
 ${features.showFooter?`<div style="text-align:center;padding:${hGap} 0;font-size:11px;color:${c.textDim};border-top:1px solid ${c.border};margin-top:${secGap}">${features.footerText}</div>`:''}
+<script>(function(){function send(){if(window.parent!==window){window.parent.postMessage({type:'eventide-resize',height:document.body.scrollHeight},'*')}}send();window.addEventListener('load',send);new MutationObserver(send).observe(document.body,{childList:true,subtree:true,attributes:true});window.addEventListener('resize',send)})()</script>
 </body></html>`;
 }
 
@@ -711,7 +712,10 @@ function AgendaPage({sessions,speakers,event,sTypes,tags,aC,setAC,aL,setAL,aF,se
   // Build the live embed URL from the current domain + account ID
   const baseUrl=typeof window!=='undefined'?window.location.origin:'https://your-app.vercel.app';
   const embedUrl=`${baseUrl}/api/agenda/${curAcct?.id||'acct-demo'}`;
-  const iframeCode=`<iframe src="${embedUrl}" style="width:100%;min-height:${embedHeight}px;border:none;" title="Event Agenda"></iframe>`;
+  const iframeCode=`<iframe id="eventide-agenda" src="${embedUrl}" style="width:100%;border:none;overflow:hidden;" scrolling="no" title="Event Agenda"></iframe>
+<script>
+(function(){var iframe=document.getElementById('eventide-agenda');window.addEventListener('message',function(e){if(e.data&&e.data.type==='eventide-resize'){iframe.style.height=e.data.height+'px'}});iframe.onload=function(){try{iframe.style.height=iframe.contentDocument.body.scrollHeight+'px'}catch(e){iframe.style.height='${embedHeight}px'}}})();
+</script>`;
   const copyEmbed=()=>{navigator.clipboard?.writeText(iframeCode);setCopiedEmbed(true);setTimeout(()=>setCopiedEmbed(false),2000)};
 
   return <div><div className="ph"><div><div className="pt">Agenda Builder</div><div className="ps">Customize and export</div></div><button className="btn btn-p" onClick={doSave}>{I.save} Save All</button></div>
