@@ -3,6 +3,7 @@ import { useState, useRef, useMemo, useCallback, useEffect } from "react";
 import { createClient } from "@supabase/supabase-js";
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const fmt12 = (t) => { if (!t) return ''; const [h, m] = t.split(':'); const hr = parseInt(h); if (isNaN(hr)) return t; const ampm = hr >= 12 ? 'PM' : 'AM'; const h12 = hr === 0 ? 12 : hr > 12 ? hr - 12 : hr; return h12 + ':' + m + ' ' + ampm; };
 const AVATAR_COLORS = ["#00BE99","#7B2CBF","#0096C7","#2DC653","#E63946","#F77F00","#6A4C93","#457B9D"];
 
 // ═══ ALL SOCIAL PLATFORMS ═══
@@ -653,7 +654,7 @@ function DashboardPage({speakers,sessions,attendees,sTypes}){
       const spks=s.speakers.map(id=>speakers.find(x=>x.id===id)).filter(Boolean);const tc=(sTypes||[]).find(x=>x.value===s.type)?.color||'var(--acc)';
       return <div key={s.id} className="li" style={{padding:'11px 16px',display:'flex',alignItems:'center',gap:12}}>
         <div style={{width:3,height:28,borderRadius:2,background:tc,flexShrink:0}}/>
-        <div style={{minWidth:60,flexShrink:0}}><div style={{fontSize:12,fontWeight:600}}>{s.startTime}</div><div style={{fontSize:10,color:'var(--t3)'}}>{s.endTime}</div></div>
+        <div style={{minWidth:60,flexShrink:0}}><div style={{fontSize:12,fontWeight:600}}>{fmt12(s.startTime)}</div><div style={{fontSize:10,color:'var(--t3)'}}>{fmt12(s.endTime)}</div></div>
         <div style={{flex:1,minWidth:0}}><div style={{fontSize:12,fontWeight:600,display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}}>{s.title}<STag type={s.type} types={sTypes}/></div><div style={{fontSize:10,color:'var(--t2)',marginTop:1}}>{spks.map(x=>x.name).join(', ')||'—'}</div></div>
       </div>})}{sessions.length===0&&<div style={{padding:40,textAlign:'center',color:'var(--t3)'}}>No sessions</div>}</div></>}
   </div>;
@@ -689,7 +690,7 @@ function SessionsPage({sessions,speakers,setSessions,sTypes,tags,doSave}){
     <>{dates.map(d=>{const ds=sorted.filter(s=>s.date===d);const dl=new Date(d+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
       return <div key={d} style={{marginBottom:18}}><div className="tl-time">{dl} <span style={{fontWeight:500,fontSize:10,color:'var(--t3)',letterSpacing:0,textTransform:'none'}}>— {ds.length} session{ds.length!==1?'s':''}</span></div>{ds.map(s=>{const spks=s.speakers.map(id=>speakers.find(x=>x.id===id)).filter(Boolean);const tc=(sTypes||[]).find(x=>x.value===s.type)?.color||'var(--acc)';const st=(s.tags||[]).map(tid=>(tags||[]).find(x=>x.id===tid)).filter(Boolean);
         return <div key={s.id} className="card" style={{marginBottom:6,padding:0,overflow:'hidden',display:'flex'}}><div style={{width:4,background:tc,flexShrink:0}}/><div style={{padding:'10px 14px',flex:1,display:'flex',alignItems:'center',gap:12,flexWrap:'wrap'}}>
-          <div style={{minWidth:60,flexShrink:0}}><div style={{fontSize:12,fontWeight:700}}>{s.startTime}</div><div style={{fontSize:10,color:'var(--t3)'}}>{s.endTime}</div></div>
+          <div style={{minWidth:60,flexShrink:0}}><div style={{fontSize:12,fontWeight:700}}>{fmt12(s.startTime)}</div><div style={{fontSize:10,color:'var(--t3)'}}>{fmt12(s.endTime)}</div></div>
           <div style={{flex:1,minWidth:160}}><div style={{display:'flex',alignItems:'center',gap:5,flexWrap:'wrap',marginBottom:2}}><STag type={s.type} types={sTypes}/>{s.track&&<span style={{fontSize:9,color:'var(--t3)',fontWeight:600}}>{s.track}</span>}{st.map(t=><CTag key={t.id} tag={t}/>)}{s.breakoutNum>0&&<span className="tag" style={{background:'var(--acc)15',color:'var(--acc)',fontSize:9}}>B{s.breakoutNum}</span>}</div><div style={{fontSize:12,fontWeight:600}}>{s.title}</div>{spks.length>0&&<div style={{display:'flex',gap:5,marginTop:4,flexWrap:'wrap'}}>{spks.map(sp=><div key={sp.id} style={{display:'flex',alignItems:'center',gap:4}}><Initials name={sp.name} color={sp.color} photo={sp.photo} size={20}/><span style={{fontSize:10}}>{sp.name}</span></div>)}</div>}</div>
           <div style={{display:'flex',gap:3,flexShrink:0}}><button className="btn btn-g btn-sm" title="Duplicate" onClick={()=>dup(s)}>{I.copy}</button><button className="btn btn-g btn-sm" onClick={()=>setModal(s)}>{I.edit}</button><button className="btn btn-g btn-sm" style={{color:'var(--err)'}} onClick={()=>del(s.id)}>{I.trash}</button></div>
         </div></div>})}</div>})}
@@ -941,7 +942,7 @@ function AttendeeSchedulePage({sessions,speakers,sTypes,tags,event,curUser,atten
     <div className="lc">{mySessions.map(s=>{const spks=s.speakers.map(id=>speakers.find(x=>x.id===id)).filter(Boolean);const tc=(sTypes||[]).find(x=>x.value===s.type)?.color||'var(--acc)';
       return <div key={s.id} className="li" style={{padding:'12px 18px',display:'flex',alignItems:'center',gap:12}}>
         <div style={{width:3,height:32,borderRadius:2,background:tc,flexShrink:0}}/>
-        <div style={{minWidth:65,flexShrink:0}}><div style={{fontSize:13,fontWeight:700}}>{s.startTime}</div><div style={{fontSize:10,color:'var(--t3)'}}>{s.endTime}</div></div>
+        <div style={{minWidth:65,flexShrink:0}}><div style={{fontSize:13,fontWeight:700}}>{fmt12(s.startTime)}</div><div style={{fontSize:10,color:'var(--t3)'}}>{fmt12(s.endTime)}</div></div>
         <div style={{flex:1,minWidth:0}}><div style={{fontSize:13,fontWeight:600}}>{s.title}</div><div style={{fontSize:10,color:'var(--t2)',marginTop:2}}><STag type={s.type} types={sTypes}/> {s.room&&`· ${s.room}`}</div>{spks.length>0&&<div style={{fontSize:10,color:'var(--t3)',marginTop:2}}>{spks.map(x=>x.name).join(', ')}</div>}</div>
         <button className="btn btn-s btn-sm" style={{color:'var(--err)'}} onClick={()=>{const att=attendees.find(a=>a.email===curUser.email);if(att){setAttendees(p=>p.map(a=>a.id===att.id?{...a,signups:(a.signups||[]).filter(x=>x!==s.id)}:a));doSave()}}}>Remove</button>
       </div>})}</div>}
@@ -966,7 +967,7 @@ function AttendeeBrowsePage({sessions,speakers,sTypes,tags,curUser,attendees,set
     <div style={{display:'flex',gap:5,marginBottom:14,flexWrap:'wrap'}}>{tracks.map(t=><button key={t} className={`btn btn-sm ${fT===t?'btn-p':'btn-s'}`} onClick={()=>setFT(t)}>{t==='all'?'All Tracks':t}</button>)}</div>
     {sorted.map(s=>{const spks=s.speakers.map(id=>speakers.find(x=>x.id===id)).filter(Boolean);const tc=(sTypes||[]).find(x=>x.value===s.type)?.color||'var(--acc)';const isSignedUp=mySignups.includes(s.id);
       return <div key={s.id} className="card" style={{marginBottom:8,padding:0,overflow:'hidden',display:'flex'}}><div style={{width:4,background:tc,flexShrink:0}}/><div style={{padding:'12px 16px',flex:1,display:'flex',alignItems:'center',gap:12,flexWrap:'wrap'}}>
-        <div style={{minWidth:60,flexShrink:0}}><div style={{fontSize:13,fontWeight:700}}>{s.startTime}</div><div style={{fontSize:10,color:'var(--t3)'}}>{s.endTime}</div></div>
+        <div style={{minWidth:60,flexShrink:0}}><div style={{fontSize:13,fontWeight:700}}>{fmt12(s.startTime)}</div><div style={{fontSize:10,color:'var(--t3)'}}>{fmt12(s.endTime)}</div></div>
         <div style={{flex:1,minWidth:160}}><div style={{display:'flex',alignItems:'center',gap:5,flexWrap:'wrap',marginBottom:2}}><STag type={s.type} types={sTypes}/>{s.track&&<span style={{fontSize:9,color:'var(--t3)',fontWeight:600}}>{s.track}</span>}{s.room&&<span style={{fontSize:9,color:'var(--t3)'}}>· {s.room}</span>}</div><div style={{fontSize:13,fontWeight:600}}>{s.title}</div>{s.description&&<div style={{fontSize:11,color:'var(--t2)',marginTop:2}}>{s.description}</div>}{spks.length>0&&<div style={{display:'flex',gap:5,marginTop:4,flexWrap:'wrap'}}>{spks.map(sp=><div key={sp.id} style={{display:'flex',alignItems:'center',gap:4}}><Initials name={sp.name} color={sp.color} photo={sp.photo} size={20}/><span style={{fontSize:10}}>{sp.name}</span></div>)}</div>}</div>
         <button className={`btn btn-sm ${isSignedUp?'btn-s':'btn-p'}`} onClick={()=>isSignedUp?unsignup(s.id):signup(s.id)}>{isSignedUp?'✓ Registered':'Sign Up'}</button>
       </div></div>})}
@@ -1087,7 +1088,7 @@ function SpeakerSessionsPage({sessions,speakers,setSessions,sTypes,tags,doSave,c
     {speakerId&&mySessions.length===0&&<div className="card" style={{textAlign:'center',padding:40,color:'var(--t3)'}}><div style={{fontSize:14,marginBottom:8}}>No sessions assigned to you yet.</div></div>}
     {mySessions.map(s=>{const spks=s.speakers.map(id=>speakers.find(x=>x.id===id)).filter(Boolean);const tc=(sTypes||[]).find(x=>x.value===s.type)?.color||'var(--acc)';
       return <div key={s.id} className="card" style={{marginBottom:8,padding:0,overflow:'hidden',display:'flex'}}><div style={{width:4,background:tc,flexShrink:0}}/><div style={{padding:'12px 16px',flex:1,display:'flex',alignItems:'center',gap:12,flexWrap:'wrap'}}>
-        <div style={{minWidth:60,flexShrink:0}}><div style={{fontSize:13,fontWeight:700}}>{s.startTime}</div><div style={{fontSize:10,color:'var(--t3)'}}>{s.endTime}</div></div>
+        <div style={{minWidth:60,flexShrink:0}}><div style={{fontSize:13,fontWeight:700}}>{fmt12(s.startTime)}</div><div style={{fontSize:10,color:'var(--t3)'}}>{fmt12(s.endTime)}</div></div>
         <div style={{flex:1,minWidth:160}}><div style={{display:'flex',alignItems:'center',gap:5,flexWrap:'wrap',marginBottom:2}}><STag type={s.type} types={sTypes}/>{s.track&&<span style={{fontSize:9,color:'var(--t3)',fontWeight:600}}>{s.track}</span>}</div><div style={{fontSize:13,fontWeight:600}}>{s.title}</div>{s.description&&<div style={{fontSize:11,color:'var(--t2)',marginTop:2}}>{s.description.slice(0,120)}{s.description.length>120?'...':''}</div>}</div>
         <button className="btn btn-p btn-sm" onClick={()=>setModal(s)}>{I.edit} Edit</button>
       </div></div>})}
@@ -1143,18 +1144,41 @@ function AnnouncementsPage({announcements,setAnnouncements,doSave,curUser,isAdmi
 
 // ═══ DOCUMENTS PAGE ═══
 function DocumentsPage({documents,setDocuments,sessions,doSave,curUser,isAdmin}){
-  const[modal,setModal]=useState(null);
+  const[modal,setModal]=useState(null);const[preview,setPreview]=useState(null);
   const[name,setName]=useState('');const[url,setUrl]=useState('');const[type,setType]=useState('pdf');const[sessionId,setSessionId]=useState('');
+  const[fileData,setFileData]=useState(null);const[uploading,setUploading]=useState(false);
+  const fileRef=useRef();
   const eventDocs=documents.filter(d=>!d.sessionId);
   const sessionDocs=documents.filter(d=>d.sessionId);
+
+  const handleFile=(e)=>{
+    const f=e.target.files?.[0];if(!f)return;
+    if(!name)setName(f.name.replace(/\.[^.]+$/,''));
+    const ext=f.name.split('.').pop().toLowerCase();
+    const typeMap={pdf:'pdf',doc:'doc',docx:'doc',xls:'xls',xlsx:'xls',ppt:'ppt',pptx:'ppt',png:'img',jpg:'img',jpeg:'img',gif:'img',zip:'zip',rar:'zip'};
+    setType(typeMap[ext]||'link');
+    const reader=new FileReader();
+    reader.onload=(ev)=>setFileData({name:f.name,data:ev.target.result,size:f.size,mime:f.type});
+    reader.readAsDataURL(f);
+  };
+
   const save=()=>{
-    if(!name||!url)return;
-    const doc={id:'doc-'+Date.now().toString(36),name,url,type,size:0,uploadedBy:curUser.name,createdAt:new Date().toISOString(),sessionId:sessionId||null};
-    setDocuments(p=>[...p,doc]);setName('');setUrl('');setType('pdf');setSessionId('');setModal(null);doSave();
+    if(!name)return;
+    const docUrl=fileData?.data||url||'#';
+    const doc={id:'doc-'+Date.now().toString(36),name,url:docUrl,type,size:fileData?.size||0,uploadedBy:curUser.name,createdAt:new Date().toISOString(),sessionId:sessionId||null,fileName:fileData?.name||null,mime:fileData?.mime||null};
+    setDocuments(p=>[...p,doc]);setName('');setUrl('');setType('pdf');setSessionId('');setFileData(null);setModal(null);doSave();
   };
   const del=id=>{setDocuments(p=>p.filter(x=>x.id!==id));doSave()};
+  const download=(d)=>{
+    if(!d.url||d.url==='#')return;
+    const a=document.createElement('a');a.href=d.url;a.download=d.fileName||d.name||'download';
+    if(d.url.startsWith('data:')){a.click()}
+    else{a.target='_blank';a.rel='noopener noreferrer';a.click()}
+  };
   const typeIcon=(t)=>({pdf:'📄',doc:'📝',xls:'📊',ppt:'📊',img:'🖼️',zip:'📦',link:'🔗'}[t]||'📎');
   const fmtSize=(s)=>{if(!s)return'';if(s<1024)return s+'B';if(s<1048576)return Math.round(s/1024)+'KB';return (s/1048576).toFixed(1)+'MB'};
+  const canPreview=(d)=>d.url&&d.url!=='#'&&(d.type==='pdf'||d.type==='img'||d.url.startsWith('data:image'));
+
   return <div><div className="ph"><div><div className="pt">Documents</div><div className="ps">{documents.length} file{documents.length!==1?'s':''}</div></div>
     {isAdmin&&<button className="btn btn-p" onClick={()=>setModal(true)}>{I.plus} Add Document</button>}</div>
     {eventDocs.length>0&&<>
@@ -1163,7 +1187,8 @@ function DocumentsPage({documents,setDocuments,sessions,doSave,curUser,isAdmin})
         <div style={{width:36,height:36,borderRadius:8,background:'var(--s2)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:18,flexShrink:0}}>{typeIcon(d.type)}</div>
         <div className="pi"><div className="pn">{d.name}</div><div className="pd">{d.type.toUpperCase()}{d.size?' · '+fmtSize(d.size):''} · {d.uploadedBy}</div></div>
         <div style={{display:'flex',gap:3}}>
-          {d.url&&d.url!=='#'&&<a href={d.url} target="_blank" rel="noopener noreferrer" className="btn btn-s btn-sm">{I.link} Open</a>}
+          {canPreview(d)&&<button className="btn btn-s btn-sm" onClick={()=>setPreview(d)}>{I.eye} Preview</button>}
+          <button className="btn btn-s btn-sm" onClick={()=>download(d)}>↓ Download</button>
           {isAdmin&&<button className="btn btn-g btn-sm" style={{color:'var(--err)'}} onClick={()=>del(d.id)}>{I.trash}</button>}
         </div>
       </div>)}</div>
@@ -1176,21 +1201,45 @@ function DocumentsPage({documents,setDocuments,sessions,doSave,curUser,isAdmin})
           <div style={{width:36,height:36,borderRadius:8,background:'var(--s2)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:18,flexShrink:0}}>{typeIcon(d.type)}</div>
           <div className="pi"><div className="pn">{d.name}</div><div className="pd">{sess?'Session: '+sess.title:'Unlinked'} · {d.type.toUpperCase()}</div></div>
           <div style={{display:'flex',gap:3}}>
-            {d.url&&d.url!=='#'&&<a href={d.url} target="_blank" rel="noopener noreferrer" className="btn btn-s btn-sm">{I.link} Open</a>}
+            {canPreview(d)&&<button className="btn btn-s btn-sm" onClick={()=>setPreview(d)}>{I.eye} Preview</button>}
+            <button className="btn btn-s btn-sm" onClick={()=>download(d)}>↓ Download</button>
             {isAdmin&&<button className="btn btn-g btn-sm" style={{color:'var(--err)'}} onClick={()=>del(d.id)}>{I.trash}</button>}
           </div>
         </div>})}</div>
     </>}
     {documents.length===0&&<div style={{textAlign:'center',padding:60,color:'var(--t3)'}}><div style={{fontSize:36,opacity:.3,marginBottom:8}}>📁</div><div style={{fontSize:14,marginBottom:8}}>No documents uploaded yet</div>{isAdmin&&<button className="btn btn-p" onClick={()=>setModal(true)}>Upload First Document</button>}</div>}
-    {modal&&<Modal title="Add Document" onClose={()=>setModal(null)}>
-      <div className="fg"><label className="fl">Name *</label><input className="fi" value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Venue Map"/></div>
-      <div className="fg"><label className="fl">URL *</label><input className="fi" value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://drive.google.com/..."/></div>
+
+    {/* Upload Modal */}
+    {modal&&<Modal title="Add Document" onClose={()=>{setModal(null);setFileData(null);setName('');setUrl('')}}>
+      <div style={{marginBottom:16}}>
+        <div onClick={()=>fileRef.current?.click()} style={{border:'2px dashed var(--b2)',borderRadius:'var(--rl)',padding:'28px 20px',textAlign:'center',cursor:'pointer',background:'var(--s2)',transition:'all .15s'}}>
+          <input ref={fileRef} type="file" style={{display:'none'}} onChange={handleFile}/>
+          {fileData?<div><div style={{fontSize:24,marginBottom:4}}>✅</div><div style={{fontSize:13,fontWeight:600,color:'var(--t1)'}}>{fileData.name}</div><div style={{fontSize:11,color:'var(--t3)'}}>{fmtSize(fileData.size)} · Click to change</div></div>:
+          <div><div style={{fontSize:24,marginBottom:4,opacity:.5}}>📁</div><div style={{fontSize:13,color:'var(--t2)'}}>Click to upload a file</div><div style={{fontSize:10,color:'var(--t3)',marginTop:4}}>PDF, images, documents, spreadsheets, etc.</div></div>}
+        </div>
+      </div>
+      <div style={{fontSize:10,fontWeight:700,color:'var(--t3)',textTransform:'uppercase',letterSpacing:1,marginBottom:8}}>— or link to external URL —</div>
+      <div className="fg"><label className="fl">External URL</label><input className="fi" value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://drive.google.com/..." disabled={!!fileData}/></div>
+      <div className="fg"><label className="fl">Display Name *</label><input className="fi" value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Venue Map"/></div>
       <div className="frow"><div className="fg"><label className="fl">Type</label><select className="fsel" value={type} onChange={e=>setType(e.target.value)}><option value="pdf">PDF</option><option value="doc">Document</option><option value="xls">Spreadsheet</option><option value="ppt">Presentation</option><option value="img">Image</option><option value="link">Link</option><option value="zip">Archive</option></select></div>
       <div className="fg"><label className="fl">Attach to Session</label><select className="fsel" value={sessionId} onChange={e=>setSessionId(e.target.value)}><option value="">— Event-wide (visible to all) —</option>{sessions.map(s=><option key={s.id} value={s.id}>{s.title}</option>)}</select></div></div>
-      <div style={{fontSize:11,color:'var(--t3)',marginBottom:12}}>Session-specific documents are only visible within that session. Event-wide documents appear in the main Documents section.</div>
-      <div className="factions"><button className="btn btn-s" onClick={()=>setModal(null)}>Cancel</button><button className="btn btn-p" onClick={save}>Add</button></div>
+      <div className="factions"><button className="btn btn-s" onClick={()=>{setModal(null);setFileData(null);setName('');setUrl('')}}>Cancel</button><button className="btn btn-p" onClick={save} disabled={!name||(!fileData&&!url)}>Add Document</button></div>
+    </Modal>}
+
+    {/* Preview Modal */}
+    {preview&&<Modal title={preview.name} onClose={()=>setPreview(null)} wide>
+      <div style={{marginBottom:12}}>
+        {(preview.type==='img'||preview.mime?.startsWith('image'))&&<img src={preview.url} alt={preview.name} style={{maxWidth:'100%',maxHeight:'70vh',borderRadius:'var(--rs)',display:'block',margin:'0 auto'}}/>}
+        {preview.type==='pdf'&&preview.url.startsWith('data:')&&<iframe src={preview.url} style={{width:'100%',height:'70vh',border:'none',borderRadius:'var(--rs)'}} title={preview.name}/>}
+        {preview.type==='pdf'&&!preview.url.startsWith('data:')&&<div style={{textAlign:'center',padding:40,color:'var(--t2)'}}><div style={{fontSize:36,marginBottom:8}}>📄</div><div>External PDF — click Download to view</div></div>}
+        {preview.type!=='img'&&preview.type!=='pdf'&&!preview.mime?.startsWith('image')&&<div style={{textAlign:'center',padding:40,color:'var(--t2)'}}><div style={{fontSize:36,marginBottom:8}}>{typeIcon(preview.type)}</div><div>Preview not available for this file type</div></div>}
+      </div>
+      <div style={{display:'flex',gap:8,justifyContent:'flex-end'}}><button className="btn btn-p" onClick={()=>download(preview)}>↓ Download</button><button className="btn btn-s" onClick={()=>setPreview(null)}>Close</button></div>
     </Modal>}
   </div>;
+}
+
+// ═══ EVENT SWITCHER COMPONENT ═══  </div>;
 }
 
 // ═══ EVENT SWITCHER COMPONENT ═══
@@ -1285,7 +1334,7 @@ export default function App(){
   const handleLogin=(user,acct)=>{setCurUser(user);setCurAcct(acct);loadAcct(acct);
     try{localStorage.setItem('eventide_session',JSON.stringify({userId:user.id,acctId:acct.id,eventId:curEvent?.id||eventsList[0]?.id||null}))}catch(e){}
     setPage(user.role==='attendee'?'my-schedule':user.role==='speaker'?'speaker-sessions':'dashboard')};
-  const handleLogout=()=>{setCurUser(null);setCurAcct(null);setPage('dashboard');setSidebarOpen(false);try{localStorage.removeItem('eventide_session')}catch(e){}};
+  const handleLogout=()=>{setCurUser(null);setCurAcct(null);setPage('dashboard');setSidebarOpen(false);try{localStorage.removeItem('eventide_session');localStorage.removeItem('eventide_evcache')}catch(e){}};
 
   useEffect(()=>{if(curAcct)setAccountsList(p=>p.map(a=>a.id===curAcct.id?curAcct:a))},[curAcct]);
 
@@ -1329,7 +1378,24 @@ export default function App(){
     <div className={`sb-overlay${sidebarOpen?' open':''}`} onClick={()=>setSidebarOpen(false)}/>
     <div className="app"><nav className={`sb${sidebarOpen?' open':''}`}>
       <div className="sb-brand">Eventide<small>{curAcct?.name||'Event Manager'}</small></div>
-      {!isAttendee&&<div style={{padding:'0 16px 14px'}}><EventSwitcher eventsList={eventsList} curEvent={curEvent} isAdmin={isAdmin} onSwitch={(ev)=>{setCurEvent(ev);setEvent({name:ev.name,date:ev.date,endDate:ev.endDate,location:ev.location||'',description:ev.description||''})}} onCreate={(ev)=>{setEventsList(p=>[...p,ev]);setCurEvent(ev);setEvent({name:ev.name,date:ev.date||'',endDate:ev.endDate||'',location:'',description:''});setSpeakers([]);setSessions([]);setAttendees([]);setAnnouncements([]);setDocuments([])}} onDelete={(id)=>{setEventsList(p=>p.filter(x=>x.id!==id))}}/></div>}
+      {!isAttendee&&<div style={{padding:'0 16px 14px'}}><EventSwitcher eventsList={eventsList} curEvent={curEvent} isAdmin={isAdmin} onSwitch={(ev)=>{
+        const cache=JSON.parse(localStorage.getItem('eventide_evcache')||'{}');
+        cache[curEvent?.id||'default']={event,speakers,sessions,attendees,announcements,documents,sTypes,tags};
+        localStorage.setItem('eventide_evcache',JSON.stringify(cache));
+        setCurEvent(ev);
+        const cached=cache[ev.id];
+        if(cached){setEvent(cached.event||{name:ev.name,date:ev.date||'',endDate:ev.endDate||'',location:ev.location||'',description:ev.description||''});setSpeakers(cached.speakers||[]);setSessions(cached.sessions||[]);setAttendees(cached.attendees||[]);setAnnouncements(cached.announcements||[]);setDocuments(cached.documents||[]);if(cached.sTypes?.length)setSTypes(cached.sTypes);if(cached.tags?.length)setTags(cached.tags);}
+        else{setEvent({name:ev.name,date:ev.date||'',endDate:ev.endDate||'',location:ev.location||'',description:ev.description||''});setSpeakers([]);setSessions([]);setAttendees([]);setAnnouncements([]);setDocuments([]);}
+      }} onCreate={(ev)=>{
+        const cache=JSON.parse(localStorage.getItem('eventide_evcache')||'{}');
+        cache[curEvent?.id||'default']={event,speakers,sessions,attendees,announcements,documents,sTypes,tags};
+        localStorage.setItem('eventide_evcache',JSON.stringify(cache));
+        setEventsList(p=>[...p,ev]);setCurEvent(ev);
+        setEvent({name:ev.name,date:ev.date||'',endDate:ev.endDate||'',location:'',description:''});
+        setSpeakers([]);setSessions([]);setAttendees([]);setAnnouncements([]);setDocuments([]);
+      }} onDelete={(id)=>{setEventsList(p=>p.filter(x=>x.id!==id));
+        const cache=JSON.parse(localStorage.getItem('eventide_evcache')||'{}');delete cache[id];localStorage.setItem('eventide_evcache',JSON.stringify(cache));
+      }}/></div>}
       {nav.map((n,i)=>{if(n.section!==undefined)return <div key={i} className="sb-sec"><div className="sb-sl">{n.section}</div></div>;return <div key={n.id} className="sb-sec"><div className={`ni${page===n.id?' act':''}`} onClick={()=>navClick(n.id)}>{n.icon}<span>{n.label}</span>{n.count!==undefined&&<span className="badge">{n.count}</span>}</div></div>})}
       <div className="sb-footer">
         <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:6}}><div className="pav" style={{width:30,height:30,minWidth:30,background:'var(--acc2)',fontSize:10}}>{curUser.name?.split(' ').map(w=>w[0]).join('').slice(0,2)}</div><div style={{flex:1,minWidth:0}}><div style={{fontSize:11,fontWeight:600}}>{curUser.name}</div><div className="pd"><RoleBadge role={curUser.role}/></div></div></div>
