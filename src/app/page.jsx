@@ -668,8 +668,8 @@ function SpeakersPage({speakers,sessions,setSpeakers,sTypes,doSave}){
   const save=s=>{setSpeakers(p=>p.find(x=>x.id===s.id)?p.map(x=>x.id===s.id?s:x):[...p,s]);setModal(null);doSave()};
   const del=id=>{setSpeakers(p=>p.filter(x=>x.id!==id));doSave()};
   const fil=speakers.filter(s=>`${s.name} ${s.title} ${s.org}`.toLowerCase().includes(search.toLowerCase()));
-  return <div><div className="ph"><div><div className="pt">Speakers</div><div className="ps">{speakers.length} registered</div></div>
-    <div style={{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap'}}><div className="sbar">{I.search}<input placeholder="Search..." value={search} onChange={e=>setSearch(e.target.value)}/></div><div className="tabs" style={{marginBottom:0}}><div className={`tab${view==='grid'?' act':''}`} onClick={()=>setView('grid')}>{I.grid}</div><div className={`tab${view==='list'?' act':''}`} onClick={()=>setView('list')}>{I.list}</div></div><button className="btn btn-p" onClick={()=>setModal(true)}>{I.plus} Add</button></div></div>
+  return <div><div className="ph"><div><div className="pt">Speakers</div><div className="ps">{speakers.length} registered</div></div><div style={{display:'flex',gap:10,alignItems:'center'}}><div className="sbar">{I.search}<input placeholder="Search..." value={search} onChange={e=>setSearch(e.target.value)}/></div><button className="btn btn-p" onClick={()=>setModal(true)}>{I.plus} Add</button></div></div>
+    <div style={{display:'flex',gap:8,marginBottom:16}}><div className="tabs"><div className={`tab${view==='grid'?' act':''}`} onClick={()=>setView('grid')}>{I.grid}</div><div className={`tab${view==='list'?' act':''}`} onClick={()=>setView('list')}>{I.list}</div></div></div>
     {view==='grid'?<div className="cgrid">{fil.map(s=>{const sc=sessions.filter(ss=>ss.speakers.includes(s.id));return <div key={s.id} className="card" style={{padding:0,overflow:'hidden'}}><div style={{height:4,background:s.color}}/><div style={{padding:16}}><div style={{display:'flex',gap:12,alignItems:'flex-start'}}><Initials name={s.name} color={s.color} photo={s.photo} size={48}/><div style={{flex:1,minWidth:0}}><div style={{fontFamily:'var(--fontD)',fontSize:15,fontWeight:700}}>{s.name}</div>{s.title&&<div style={{fontSize:11,color:'var(--acc)',fontWeight:600}}>{s.title}</div>}{s.org&&<div style={{fontSize:11,color:'var(--t2)'}}>{s.org}</div>}</div><div style={{display:'flex',gap:3}}><button className="btn btn-g btn-sm" onClick={()=>setModal(s)}>{I.edit}</button><button className="btn btn-g btn-sm" style={{color:'var(--err)'}} onClick={()=>del(s.id)}>{I.trash}</button></div></div>{s.bio&&<div style={{fontSize:11,color:'var(--t2)',lineHeight:1.5,marginTop:8}}>{s.bio}</div>}{sc.length>0&&<div style={{marginTop:10,paddingTop:8,borderTop:'1px solid var(--b1)'}}><div style={{fontSize:9,fontWeight:700,color:'var(--t3)',textTransform:'uppercase',letterSpacing:1,marginBottom:3}}>Sessions ({sc.length})</div>{sc.map(ss=><div key={ss.id} style={{display:'flex',alignItems:'center',gap:5,marginBottom:2}}><STag type={ss.type} types={sTypes}/><span style={{fontSize:11}}>{ss.title}</span></div>)}</div>}</div></div>})}</div>:
     <div className="lc"><div className="lh"><span className="lht">Speakers</span></div>{fil.map(s=>{const sc=sessions.filter(ss=>ss.speakers.includes(s.id)).length;return <div key={s.id} className="li pc"><Initials name={s.name} color={s.color} photo={s.photo}/><div className="pi"><div className="pn">{s.name}{s.title&&<span style={{fontSize:11,color:'var(--acc)',fontWeight:500}}> · {s.title}</span>}</div><div className="pd">{s.org?s.org+' · ':''}{sc} sessions</div></div><div className="pa"><button className="btn btn-g btn-sm" onClick={()=>setModal(s)}>{I.edit}</button><button className="btn btn-g btn-sm" style={{color:'var(--err)'}} onClick={()=>del(s.id)}>{I.trash}</button></div></div>})}</div>}
     {modal&&<Modal title={modal===true?'Add Speaker':'Edit Speaker'} onClose={()=>setModal(null)} wide><SpeakerForm speaker={modal===true?null:modal} onSave={save} onClose={()=>setModal(null)}/></Modal>}
@@ -686,8 +686,7 @@ function SessionsPage({sessions,speakers,setSessions,sTypes,tags,doSave,document
   if(fT!=='all')fil=fil.filter(s=>s.track===fT);if(fTy!=='all')fil=fil.filter(s=>s.type===fTy);
   const sorted=[...fil].sort((a,b)=>a.date===b.date?a.startTime.localeCompare(b.startTime):a.date.localeCompare(b.date));
   const dates=[...new Set(sorted.map(s=>s.date))];
-  return <div><div className="ph"><div><div className="pt">Sessions</div><div className="ps">{sessions.length} session{sessions.length!==1?'s':''}</div></div>
-    <div style={{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap'}}><div className="sbar">{I.search}<input placeholder="Search sessions..." value={search} onChange={e=>setSearch(e.target.value)}/></div><button className="btn btn-p" onClick={()=>setModal(true)}>{I.plus} New</button></div></div>
+  return <div><div className="ph"><div><div className="pt">Sessions</div><div className="ps">{sessions.length} session{sessions.length!==1?'s':''}</div></div><div style={{display:'flex',gap:10,alignItems:'center'}}><div className="sbar">{I.search}<input placeholder="Search sessions..." value={search} onChange={e=>setSearch(e.target.value)}/></div><button className="btn btn-p" onClick={()=>setModal(true)}>{I.plus} New</button></div></div>
     <div style={{display:'flex',gap:4,marginBottom:16,flexWrap:'wrap',alignItems:'center'}}>
       {tracks.map(t=><button key={t} className={`btn btn-sm ${fT===t?'btn-p':'btn-s'}`} onClick={()=>setFT(t)} style={{fontSize:11}}>{t==='all'?'All Tracks':t}</button>)}
       <div style={{width:1,height:16,background:'var(--b1)',margin:'0 4px'}}/>
@@ -1203,8 +1202,8 @@ export default function App(){
   const[sidebarOpen,setSidebarOpen]=useState(false);
   const[announcements,setAnnouncements]=useState([{id:'ann-1',title:'Welcome to TechForward 2026!',body:'We are excited to have you. Check the schedule for the latest updates.',author:'Admin User',createdAt:'2026-03-15T08:00:00Z',pinned:true}]);
   const[documents,setDocuments]=useState([]);
-  const[eventsList,setEventsList]=useState([{id:'ev-default',name:event.name,date:event.date,endDate:event.endDate,location:event.location,description:event.description}]);
-  const[curEventId,setCurEventId]=useState('ev-default');
+  const[eventsList,setEventsList]=useState(()=>{try{const s=localStorage.getItem('ev_list');if(s){const p=JSON.parse(s);if(p.length)return p}}catch(e){}return[{id:'ev-default',name:'TechForward Summit 2026',date:'2026-03-15',endDate:'2026-03-15',location:'Austin Convention Center, TX',description:''}]});
+  const[curEventId,setCurEventId]=useState(()=>{try{return localStorage.getItem('ev_cur')||'ev-default'}catch(e){return'ev-default'}});
   const[evSwitcherOpen,setEvSwitcherOpen]=useState(false);const[newEvName,setNewEvName]=useState('');const[newEvDate,setNewEvDate]=useState('');const[creatingEv,setCreatingEv]=useState(false);
 
   useEffect(()=>{(async()=>{
@@ -1233,7 +1232,7 @@ export default function App(){
         } else { localStorage.removeItem('eventide_session'); }
       }
     }catch(e){}
-    try{const el=localStorage.getItem('ev_list');if(el){const parsed=JSON.parse(el);if(parsed.length)setEventsList(parsed)};const ec=localStorage.getItem('ev_cur');if(ec)setCurEventId(ec)}catch(e){}
+    try{const ec=localStorage.getItem('ev_cur');const cache=JSON.parse(localStorage.getItem('ev_cache')||'{}');if(ec&&cache[ec]){const cd=cache[ec];if(cd.event)setEvent(cd.event);if(cd.speakers?.length)setSpeakers(cd.speakers);if(cd.sessions?.length)setSessions(cd.sessions);if(cd.attendees?.length)setAttendees(cd.attendees);if(cd.announcements)setAnnouncements(cd.announcements);if(cd.documents)setDocuments(cd.documents);if(cd.sTypes?.length)setSTypes(cd.sTypes);if(cd.tags?.length)setTags(cd.tags);if(cd.aC)setAC(cd.aC);if(cd.aL)setAL(cd.aL);if(cd.aF)setAF(cd.aF)}}catch(e){}
     setLoaded(true);
   })()},[]);
 
@@ -1263,6 +1262,7 @@ export default function App(){
   useEffect(()=>{if(curAcct)setAccountsList(p=>p.map(a=>a.id===curAcct.id?curAcct:a))},[curAcct]);
   useEffect(()=>{try{localStorage.setItem('ev_list',JSON.stringify(eventsList))}catch(e){}},[eventsList]);
   useEffect(()=>{try{localStorage.setItem('ev_cur',curEventId)}catch(e){}},[curEventId]);
+  useEffect(()=>{const save=()=>{try{const cache=JSON.parse(localStorage.getItem('ev_cache')||'{}');cache[curEventId]={event,speakers,sessions,attendees,announcements,documents,sTypes,tags,aC,aL,aF};localStorage.setItem('ev_cache',JSON.stringify(cache))}catch(e){}};window.addEventListener('beforeunload',save);return()=>window.removeEventListener('beforeunload',save)});
 
   if(!loaded)return <div style={{display:'flex',alignItems:'center',justifyContent:'center',height:'100vh',background:'var(--bg)'}}><style>{CSS}</style><div style={{color:'var(--t2)'}}>Loading...</div></div>;
   if(!curUser)return <><style>{CSS}</style><LoginScreen accountsList={accountsList} onLogin={handleLogin} onRegister={(reg)=>{
