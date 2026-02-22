@@ -455,7 +455,7 @@ function SessionForm({session,speakers,sTypes,tags,onSave,onClose,documents,setD
     <div className="fg"><label className="fl">Description</label><textarea className="fta" value={f.description} onChange={e=>set('description',e.target.value)} style={{minHeight:80}}/></div>
     <div className="frow"><div className="fg"><label className="fl">Type</label><select className="fsel" value={f.type} onChange={e=>set('type',e.target.value)}>{sTypes.map(t=><option key={t.value} value={t.value}>{t.label}</option>)}</select></div><div className="fg"><label className="fl">Track</label><input className="fi" value={f.track} onChange={e=>set('track',e.target.value)}/></div></div>
     <div className="frow"><div className="fg"><label className="fl">Date</label><input className="fi" type="date" value={f.date} onChange={e=>set('date',e.target.value)}/></div><div className="fg"><label className="fl">Start</label><input className="fi" type="time" value={f.startTime} onChange={e=>set('startTime',e.target.value)}/></div><div className="fg"><label className="fl">End</label><input className="fi" type="time" value={f.endTime} onChange={e=>set('endTime',e.target.value)}/></div></div>
-    <div className="frow"><div className="fg"><label className="fl">Room</label><input className="fi" value={f.room} onChange={e=>set('room',e.target.value)}/></div><div className="fg"><label className="fl">Breakout #</label><input className="fi" type="number" min="0" value={f.breakoutNum} onChange={e=>set('breakoutNum',parseInt(e.target.value)||0)}/></div></div>
+    <div className="frow"><div className="fg"><label className="fl">Room</label><input className="fi" value={f.room} onChange={e=>set('room',e.target.value)}/></div><div className="fg"><label className="fl">Breakout #</label><input className="fi" type="number" min="0" value={f.breakoutNum} onChange={e=>set('breakoutNum',parseInt(e.target.value)||0)}/></div><div className="fg"><label className="fl">Registration Limit</label><input className="fi" type="number" min="0" value={f.capacity||0} onChange={e=>set('capacity',parseInt(e.target.value)||0)} placeholder="0 = unlimited"/><div style={{fontSize:10,color:'var(--t3)',marginTop:3}}>Set to 0 for unlimited registrations</div></div></div>
     <div className="fg"><label className="fl">Speakers</label><div style={{display:'flex',flexWrap:'wrap',gap:6}}>{speakers.map(s=><button key={s.id} type="button" className={`btn btn-sm ${f.speakers.includes(s.id)?'btn-p':'btn-s'}`} onClick={()=>tog('speakers',s.id)}>{s.name}</button>)}</div></div>
     <div className="fg"><label className="fl">Tags</label><div style={{display:'flex',flexWrap:'wrap',gap:6}}>{tags.map(t=><button key={t.id} type="button" className={`btn btn-sm ${f.tags.includes(t.id)?'btn-p':'btn-s'}`} onClick={()=>tog('tags',t.id)} style={f.tags.includes(t.id)?{background:t.color}:{}}>{t.label}</button>)}</div></div>
     {session&&documents&&<div style={{marginTop:8,paddingTop:12,borderTop:'1px solid var(--b1)'}}>
@@ -643,23 +643,16 @@ ${features.showFooter?`<div style="text-align:center;padding:${hGap} 0;font-size
 function DashboardPage({speakers,sessions,attendees,sTypes}){
   const ck=attendees.filter(a=>a.checkedIn).length;
   const tracks=[...new Set(sessions.map(s=>s.track))];
-  const hasData=sessions.length>0||speakers.length>0||attendees.length>0;
+  const totalSignups=attendees.reduce((s,a)=>s+(a.signups||[]).length,0);
   return <div><div className="ph"><div><div className="pt">Dashboard</div></div></div>
     <div className="sgrid">
       <div className="sc" style={{borderTop:'2px solid var(--acc)'}}><div className="sl">Sessions</div><div className="sv" style={{color:'var(--acc)'}}>{sessions.length}</div><div className="ss2">{tracks.length} track{tracks.length!==1?'s':''}</div></div>
       <div className="sc" style={{borderTop:'2px solid var(--acc2)'}}><div className="sl">Speakers</div><div className="sv" style={{color:'var(--acc2)'}}>{speakers.length}</div></div>
       <div className="sc" style={{borderTop:'2px solid var(--acc3)'}}><div className="sl">Attendees</div><div className="sv" style={{color:'var(--acc3)'}}>{attendees.length}</div><div className="ss2">{ck} checked in</div></div>
-      <div className="sc" style={{borderTop:'2px solid var(--ok)'}}><div className="sl">Check-in</div><div className="sv" style={{color:'var(--ok)'}}>{attendees.length?Math.round(ck/attendees.length*100):0}%</div></div>
+      <div className="sc" style={{borderTop:'2px solid var(--ok)'}}><div className="sl">Check-in Rate</div><div className="sv" style={{color:'var(--ok)'}}>{attendees.length?Math.round(ck/attendees.length*100):0}%</div></div>
+      <div className="sc" style={{borderTop:'2px solid #F77F00'}}><div className="sl">Registrations</div><div className="sv" style={{color:'#F77F00'}}>{totalSignups}</div><div className="ss2">{sessions.length?Math.round(totalSignups/sessions.length*10)/10:0} avg/session</div></div>
     </div>
-    {!hasData&&<div style={{textAlign:'center',padding:'40px 20px',color:'var(--t3)'}}><div style={{fontSize:40,marginBottom:12,opacity:.3}}>🚀</div><div style={{fontSize:14,fontWeight:600,color:'var(--t2)',marginBottom:4}}>Welcome to Eventide</div><div style={{fontSize:12,lineHeight:1.6}}>Get started by adding sessions, speakers, and attendees via the sidebar. Then customize and publish your agenda.</div></div>}
-    {hasData&&<><div style={{fontSize:11,fontWeight:700,color:'var(--t3)',textTransform:'uppercase',letterSpacing:1.5,marginBottom:12}}>Schedule</div>
-    <div className="lc">{[...sessions].sort((a,b)=>a.date===b.date?a.startTime.localeCompare(b.startTime):a.date.localeCompare(b.date)).slice(0,12).map(s=>{
-      const spks=s.speakers.map(id=>speakers.find(x=>x.id===id)).filter(Boolean);const tc=(sTypes||[]).find(x=>x.value===s.type)?.color||'var(--acc)';
-      return <div key={s.id} className="li" style={{padding:'11px 16px',display:'flex',alignItems:'center',gap:12}}>
-        <div style={{width:3,height:28,borderRadius:2,background:tc,flexShrink:0}}/>
-        <div style={{minWidth:60,flexShrink:0}}><div style={{fontSize:12,fontWeight:600}}>{fmt12(s.startTime)}</div><div style={{fontSize:10,color:'var(--t3)'}}>{fmt12(s.endTime)}</div></div>
-        <div style={{flex:1,minWidth:0}}><div style={{fontSize:12,fontWeight:600,display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}}>{s.title}<STag type={s.type} types={sTypes}/></div><div style={{fontSize:10,color:'var(--t2)',marginTop:1}}>{spks.map(x=>x.name).join(', ')||'—'}</div></div>
-      </div>})}{sessions.length===0&&<div style={{padding:40,textAlign:'center',color:'var(--t3)'}}>No sessions</div>}</div></>}
+    {sessions.length===0&&<div style={{textAlign:'center',padding:'40px 20px',color:'var(--t3)'}}><div style={{fontSize:40,marginBottom:12,opacity:.3}}>🚀</div><div style={{fontSize:14,fontWeight:600,color:'var(--t2)',marginBottom:4}}>Welcome to Eventide</div><div style={{fontSize:12,lineHeight:1.6}}>Get started by adding sessions, speakers, and attendees via the sidebar.</div></div>}
   </div>;
 }
 
@@ -676,7 +669,7 @@ function SpeakersPage({speakers,sessions,setSpeakers,sTypes,doSave}){
   </div>;
 }
 
-function SessionsPage({sessions,speakers,setSessions,sTypes,tags,doSave,documents,setDocuments}){
+function SessionsPage({sessions,speakers,setSessions,sTypes,tags,doSave,documents,setDocuments,attendees}){
   const[modal,setModal]=useState(null);const[search,setSearch]=useState('');const[fT,setFT]=useState('all');const[fTy,setFTy]=useState('all');
   const save=s=>{setSessions(p=>p.find(x=>x.id===s.id)?p.map(x=>x.id===s.id?s:x):[...p,s]);setModal(null);doSave()};
   const del=id=>{setSessions(p=>p.filter(x=>x.id!==id));doSave()};
@@ -707,10 +700,11 @@ function SessionsPage({sessions,speakers,setSessions,sTypes,tags,doSave,document
                 {s.track&&<span style={{fontSize:10,color:'var(--t3)'}}>{s.track}</span>}
                 {s.room&&<span style={{fontSize:10,color:'var(--t3)'}}>· {s.room}</span>}
                 {spks.length>0&&<span style={{fontSize:10,color:'var(--t3)'}}>· {spks.map(x=>x.name).join(', ')}</span>}
+                {(()=>{const rc=attendees?attendees.filter(a=>(a.signups||[]).includes(s.id)).length:0;return rc>0?<span style={{fontSize:10,color:'var(--acc)'}}>· {rc} registered{s.capacity>0?' / '+s.capacity:''}</span>:s.capacity>0?<span style={{fontSize:10,color:'var(--t3)'}}>· 0/{s.capacity} registered</span>:null})()}
               </div>
             </div>
             <div style={{display:'flex',gap:2,flexShrink:0}} onClick={e=>e.stopPropagation()}>
-              <button className="btn btn-g btn-sm" title="Duplicate" onClick={()=>dup(s)}>{I.copy}</button>
+              <button className="btn btn-g btn-sm" title="Edit" onClick={()=>setModal(s)}>{I.edit}</button><button className="btn btn-g btn-sm" title="Duplicate" onClick={()=>dup(s)}>{I.copy}</button>
               <button className="btn btn-g btn-sm" style={{color:'var(--err)'}} title="Delete" onClick={()=>del(s.id)}>{I.trash}</button>
             </div>
           </div>
@@ -990,7 +984,7 @@ function AttendeeBrowsePage({sessions,speakers,sTypes,tags,curUser,attendees,set
       return <div key={s.id} className="card" style={{marginBottom:8,padding:0,overflow:'hidden',display:'flex'}}><div style={{width:4,background:tc,flexShrink:0}}/><div style={{padding:'12px 16px',flex:1,display:'flex',alignItems:'center',gap:12,flexWrap:'wrap'}}>
         <div style={{minWidth:60,flexShrink:0}}><div style={{fontSize:13,fontWeight:700}}>{fmt12(s.startTime)}</div><div style={{fontSize:10,color:'var(--t3)'}}>{fmt12(s.endTime)}</div></div>
         <div style={{flex:1,minWidth:160}}><div style={{display:'flex',alignItems:'center',gap:5,flexWrap:'wrap',marginBottom:2}}><STag type={s.type} types={sTypes}/>{s.track&&<span style={{fontSize:9,color:'var(--t3)',fontWeight:600}}>{s.track}</span>}{s.room&&<span style={{fontSize:9,color:'var(--t3)'}}>· {s.room}</span>}</div><div style={{fontSize:13,fontWeight:600}}>{s.title}</div>{s.description&&<div style={{fontSize:11,color:'var(--t2)',marginTop:2}}>{s.description}</div>}{spks.length>0&&<div style={{display:'flex',gap:5,marginTop:4,flexWrap:'wrap'}}>{spks.map(sp=><div key={sp.id} style={{display:'flex',alignItems:'center',gap:4}}><Initials name={sp.name} color={sp.color} photo={sp.photo} size={20}/><span style={{fontSize:10}}>{sp.name}</span></div>)}</div>}</div>
-        <button className={`btn btn-sm ${isSignedUp?'btn-s':'btn-p'}`} onClick={()=>isSignedUp?unsignup(s.id):signup(s.id)}>{isSignedUp?'✓ Registered':'Sign Up'}</button>
+        {const regCount=attendees.filter(a=>(a.signups||[]).includes(s.id)).length;const isFull=s.capacity>0&&regCount>=s.capacity;return <div style={{display:'flex',flexDirection:'column',alignItems:'flex-end',gap:3,flexShrink:0}}>{s.capacity>0&&<span style={{fontSize:10,color:isFull?'var(--err)':'var(--t3)'}}>{regCount}/{s.capacity}</span>}<button className={`btn btn-sm ${isSignedUp?'btn-s':isFull?'btn-s':'btn-p'}`} onClick={()=>isSignedUp?unsignup(s.id):(!isFull&&signup(s.id))} disabled={!isSignedUp&&isFull}>{isSignedUp?'✓ Registered':isFull?'Full':'Sign Up'}</button></div>}
       </div></div>})}
     {sorted.length===0&&<div style={{textAlign:'center',padding:60,color:'var(--t3)'}}>No sessions match your search</div>}
   </div>;
@@ -1098,21 +1092,34 @@ function SettingsPage({event,setEvent,doSave}){
 }
 
 // ═══ SPEAKER: MY SESSIONS (edit only their linked sessions) ═══
-function SpeakerSessionsPage({sessions,speakers,setSessions,sTypes,tags,doSave,curUser}){
+function SpeakerSessionsPage({sessions,speakers,setSessions,sTypes,tags,doSave,curUser,attendees,documents,setDocuments}){
   const speakerId=curUser.speakerId;
   const mySessions=speakerId?sessions.filter(s=>(s.speakers||[]).includes(speakerId)):[];
-  const[modal,setModal]=useState(null);
+  const[modal,setModal]=useState(null);const[showReg,setShowReg]=useState(null);
   const save=s=>{setSessions(p=>p.map(x=>x.id===s.id?s:x));setModal(null);doSave()};
-  const speaker=speakers.find(s=>s.id===speakerId);
-  return <div><div className="ph"><div><div className="pt">My Sessions</div><div className="ps">{mySessions.length} session{mySessions.length!==1?'s':''} assigned to you</div></div></div>
+  return <div><div className="ph"><div><div className="pt">Edit My Sessions</div><div className="ps">{mySessions.length} session{mySessions.length!==1?'s':''} assigned to you</div></div></div>
     {!speakerId&&<div className="card" style={{textAlign:'center',padding:40,color:'var(--t3)'}}><div style={{fontSize:14,marginBottom:8}}>Your account is not linked to a speaker profile.</div><div style={{fontSize:12}}>Ask an admin to link your user account to your speaker profile in Team settings.</div></div>}
-    {speakerId&&mySessions.length===0&&<div className="card" style={{textAlign:'center',padding:40,color:'var(--t3)'}}><div style={{fontSize:14,marginBottom:8}}>No sessions assigned to you yet.</div></div>}
-    {mySessions.map(s=>{const spks=s.speakers.map(id=>speakers.find(x=>x.id===id)).filter(Boolean);const tc=(sTypes||[]).find(x=>x.value===s.type)?.color||'var(--acc)';
-      return <div key={s.id} className="card" style={{marginBottom:8,padding:0,overflow:'hidden',display:'flex'}}><div style={{width:4,background:tc,flexShrink:0}}/><div style={{padding:'12px 16px',flex:1,display:'flex',alignItems:'center',gap:12,flexWrap:'wrap'}}>
-        <div style={{minWidth:60,flexShrink:0}}><div style={{fontSize:13,fontWeight:700}}>{fmt12(s.startTime)}</div><div style={{fontSize:10,color:'var(--t3)'}}>{fmt12(s.endTime)}</div></div>
-        <div style={{flex:1,minWidth:160}}><div style={{display:'flex',alignItems:'center',gap:5,flexWrap:'wrap',marginBottom:2}}><STag type={s.type} types={sTypes}/>{s.track&&<span style={{fontSize:9,color:'var(--t3)',fontWeight:600}}>{s.track}</span>}</div><div style={{fontSize:13,fontWeight:600}}>{s.title}</div>{s.description&&<div style={{fontSize:11,color:'var(--t2)',marginTop:2}}>{s.description.slice(0,120)}{s.description.length>120?'...':''}</div>}</div>
-        <button className="btn btn-p btn-sm" onClick={()=>setModal(s)}>{I.edit} Edit</button>
-      </div></div>})}
+    {speakerId&&mySessions.length===0&&<div className="card" style={{textAlign:'center',padding:40,color:'var(--t3)'}}><div style={{fontSize:14}}>No sessions assigned to you yet.</div></div>}
+    {mySessions.map(s=>{const tc=(sTypes||[]).find(x=>x.value===s.type)?.color||'var(--acc)';const regs=attendees?attendees.filter(a=>(a.signups||[]).includes(s.id)):[];
+      return <div key={s.id} className="card" style={{marginBottom:8,padding:0,overflow:'hidden'}}>
+        <div style={{display:'flex'}}>
+          <div style={{width:3,background:tc,flexShrink:0}}/>
+          <div style={{padding:'12px 16px',flex:1}}>
+            <div style={{display:'flex',alignItems:'center',gap:12,flexWrap:'wrap'}}>
+              <div style={{minWidth:55,flexShrink:0}}><div style={{fontSize:13,fontWeight:700}}>{fmt12(s.startTime)}</div><div style={{fontSize:10,color:'var(--t3)'}}>{fmt12(s.endTime)}</div></div>
+              <div style={{flex:1,minWidth:160}}><div style={{fontSize:13,fontWeight:600}}>{s.title}</div><div style={{display:'flex',alignItems:'center',gap:6,marginTop:2}}><STag type={s.type} types={sTypes}/>{s.track&&<span style={{fontSize:10,color:'var(--t3)'}}>{s.track}</span>}{s.room&&<span style={{fontSize:10,color:'var(--t3)'}}>· {s.room}</span>}</div></div>
+              <div style={{display:'flex',gap:4,flexShrink:0}}>
+                <button className="btn btn-s btn-sm" onClick={()=>setShowReg(showReg===s.id?null:s.id)}>{regs.length} registered</button>
+                <button className="btn btn-p btn-sm" onClick={()=>setModal(s)}>{I.edit} Edit</button>
+              </div>
+            </div>
+            {showReg===s.id&&<div style={{marginTop:10,paddingTop:10,borderTop:'1px solid var(--b1)'}}>
+              {regs.length===0?<div style={{fontSize:12,color:'var(--t3)'}}>No one registered yet</div>:
+              regs.map(a=><div key={a.id} style={{display:'flex',alignItems:'center',gap:8,padding:'4px 0',fontSize:12}}><div className="pav" style={{width:24,height:24,minWidth:24,background:'var(--s3)',fontSize:9}}>{a.name?.split(' ').map(w=>w[0]).join('').slice(0,2)}</div><span>{a.name}</span><span style={{color:'var(--t3)'}}>{a.email}</span></div>)}
+            </div>}
+          </div>
+        </div>
+      </div>})}
     {modal&&<Modal title="Edit Session" onClose={()=>setModal(null)} wide><SessionForm session={modal} speakers={speakers} sTypes={sTypes} tags={tags} onSave={save} onClose={()=>setModal(null)} documents={documents} setDocuments={setDocuments} doSave={doSave}/></Modal>}
   </div>;
 }
@@ -1120,13 +1127,14 @@ function SpeakerSessionsPage({sessions,speakers,setSessions,sTypes,tags,doSave,c
 
 // ═══ ACTIVITY FEED ═══
 function AnnouncementsPage({announcements,setAnnouncements,doSave,curUser,isAdmin}){
-  const[modal,setModal]=useState(null);const[title,setTitle]=useState('');const[body,setBody]=useState('');
-  const save=()=>{if(!title)return;setAnnouncements(p=>[{id:'ann-'+uid(),title,body,author:curUser.name,createdAt:new Date().toISOString(),pinned:false},...p]);setTitle('');setBody('');setModal(null);doSave()};
+  const[modal,setModal]=useState(null);const[title,setTitle]=useState('');const[body,setBody]=useState('');const[editId,setEditId]=useState(null);
+  const save=()=>{if(!title)return;if(editId){setAnnouncements(p=>p.map(a=>a.id===editId?{...a,title,body}:a));setEditId(null)}else{setAnnouncements(p=>[{id:'ann-'+uid(),title,body,author:curUser.name,createdAt:new Date().toISOString(),pinned:false},...p])}setTitle('');setBody('');setModal(null);doSave()};
   const del=id=>{setAnnouncements(p=>p.filter(x=>x.id!==id));doSave()};
   const pin=id=>{setAnnouncements(p=>p.map(x=>x.id===id?{...x,pinned:!x.pinned}:x));doSave()};
+  const edit=a=>{setTitle(a.title);setBody(a.body||'');setEditId(a.id);setModal(true)};
   const fmtD=d=>{try{const dt=new Date(d),now=new Date(),diff=now-dt;if(diff<3600000)return Math.max(1,Math.floor(diff/60000))+'m ago';if(diff<86400000)return Math.floor(diff/3600000)+'h ago';return dt.toLocaleDateString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}catch(e){return''}};
   const sorted=[...announcements.filter(a=>a.pinned),...announcements.filter(a=>!a.pinned)];
-  return <div><div className="ph"><div><div className="pt">Activity Feed</div><div className="ps">{announcements.length} update{announcements.length!==1?'s':''}</div></div>{isAdmin&&<button className="btn btn-p" onClick={()=>setModal(true)}>{I.plus} Post Update</button>}</div>
+  return <div><div className="ph"><div><div className="pt">Activity Feed</div><div className="ps">{announcements.length} update{announcements.length!==1?'s':''}</div></div>{isAdmin&&<button className="btn btn-p" onClick={()=>{setEditId(null);setTitle('');setBody('');setModal(true)}}>{I.plus} Post Update</button>}</div>
     {sorted.length===0&&<div style={{textAlign:'center',padding:60,color:'var(--t3)'}}><div style={{fontSize:36,opacity:.3,marginBottom:8}}>📢</div><div style={{fontSize:14}}>No announcements yet</div></div>}
     {sorted.map(a=><div key={a.id} className="card" style={{marginBottom:10,borderLeft:a.pinned?'3px solid var(--acc)':'3px solid transparent'}}>
       <div style={{display:'flex',alignItems:'flex-start',gap:12}}>
@@ -1136,13 +1144,13 @@ function AnnouncementsPage({announcements,setAnnouncements,doSave,curUser,isAdmi
           {a.body&&<div style={{fontSize:13,color:'var(--t2)',lineHeight:1.6,whiteSpace:'pre-wrap'}}>{a.body}</div>}
           <div style={{display:'flex',alignItems:'center',gap:8,marginTop:8,fontSize:11,color:'var(--t3)'}}><span>{a.author}</span><span>·</span><span>{fmtD(a.createdAt)}</span></div>
         </div>
-        {isAdmin&&<div style={{display:'flex',gap:3,flexShrink:0}}><button className="btn btn-g btn-sm" onClick={()=>pin(a.id)} title={a.pinned?'Unpin':'Pin'}>{a.pinned?'📌':'📍'}</button><button className="btn btn-g btn-sm" style={{color:'var(--err)'}} onClick={()=>del(a.id)}>{I.trash}</button></div>}
+        {isAdmin&&<div style={{display:'flex',gap:3,flexShrink:0}}><button className="btn btn-g btn-sm" onClick={()=>edit(a)}>{I.edit}</button><button className="btn btn-g btn-sm" onClick={()=>pin(a.id)}>{a.pinned?'📌':'📍'}</button><button className="btn btn-g btn-sm" style={{color:'var(--err)'}} onClick={()=>del(a.id)}>{I.trash}</button></div>}
       </div>
     </div>)}
-    {modal&&<Modal title="Post Announcement" onClose={()=>setModal(null)}>
+    {modal&&<Modal title={editId?'Edit Announcement':'Post Announcement'} onClose={()=>{setModal(null);setEditId(null);setTitle('');setBody('')}}>
       <div className="fg"><label className="fl">Title *</label><input className="fi" value={title} onChange={e=>setTitle(e.target.value)} placeholder="e.g. Schedule Update"/></div>
       <div className="fg"><label className="fl">Message</label><textarea className="fta" value={body} onChange={e=>setBody(e.target.value)} placeholder="Share details, updates, or reminders..." style={{minHeight:100}}/></div>
-      <div className="factions"><button className="btn btn-s" onClick={()=>setModal(null)}>Cancel</button><button className="btn btn-p" onClick={save}>Post</button></div>
+      <div className="factions"><button className="btn btn-s" onClick={()=>{setModal(null);setEditId(null)}}>Cancel</button><button className="btn btn-p" onClick={save}>{editId?'Update':'Post'}</button></div>
     </Modal>}
   </div>;
 }
@@ -1227,7 +1235,7 @@ export default function App(){
               if(d.sTypes?.length)setSTypes(d.sTypes);if(d.tags?.length)setTags(d.tags);
               if(d.aC)setAC(d.aC);if(d.aL)setAL(d.aL);if(d.aF)setAF(d.aF);
             }
-            setPage(user.role==='attendee'?'my-schedule':user.role==='speaker'?'speaker-sessions':'dashboard');
+            setPage(user.role==='attendee'?'my-schedule':user.role==='speaker'?'my-schedule':'dashboard');
           } else { localStorage.removeItem('eventide_session'); }
         } else { localStorage.removeItem('eventide_session'); }
       }
@@ -1256,7 +1264,7 @@ export default function App(){
 
   const handleLogin=(user,acct)=>{setCurUser(user);setCurAcct(acct);loadAcct(acct);
     try{localStorage.setItem('eventide_session',JSON.stringify({userId:user.id,acctId:acct.id}))}catch(e){}
-    setPage(user.role==='attendee'?'my-schedule':user.role==='speaker'?'speaker-sessions':'dashboard')};
+    setPage(user.role==='attendee'?'my-schedule':user.role==='speaker'?'my-schedule':'dashboard')};
   const handleLogout=()=>{setCurUser(null);setCurAcct(null);setPage('dashboard');setSidebarOpen(false);try{localStorage.removeItem('eventide_session');localStorage.removeItem('ev_cache')}catch(e){}};
 
   useEffect(()=>{if(curAcct)setAccountsList(p=>p.map(a=>a.id===curAcct.id?curAcct:a))},[curAcct]);
@@ -1281,7 +1289,7 @@ export default function App(){
   const nav=isAttendee?[
     {section:'My Event'},{id:'my-schedule',label:'My Schedule',icon:I.dashboard},{id:'browse',label:'Browse Sessions',icon:I.layers},{id:'announcements',label:'Updates',icon:I.megaphone},{id:'documents',label:'Documents',icon:I.folder},{id:'my-profile',label:'My Profile',icon:I.user},
   ]:isSpeaker?[
-    {section:'My Event'},{id:'speaker-sessions',label:'My Sessions',icon:I.layers},{id:'announcements',label:'Updates',icon:I.megaphone},{id:'documents',label:'Documents',icon:I.folder},{id:'speaker-profile',label:'My Profile',icon:I.user},
+    {section:'My Event'},{id:'my-schedule',label:'My Schedule',icon:I.dashboard},{id:'browse',label:'Browse Sessions',icon:I.layers},{id:'speaker-sessions',label:'Edit My Sessions',icon:I.edit},{id:'announcements',label:'Updates',icon:I.megaphone},{id:'documents',label:'Documents',icon:I.folder},{id:'speaker-profile',label:'My Profile',icon:I.user},
   ]:[
     {section:'Overview'},{id:'dashboard',label:'Dashboard',icon:I.dashboard},
     {section:'Manage'},{id:'sessions',label:'Sessions',icon:I.layers,count:sessions.length},{id:'speakers',label:'Speakers',icon:I.mic,count:speakers.length},{id:'attendees',label:'Attendees',icon:I.users,count:attendees.length},
@@ -1336,7 +1344,7 @@ export default function App(){
     </nav>
     <main className="mn">
       {page==='dashboard'&&<DashboardPage speakers={speakers} sessions={sessions} attendees={attendees} sTypes={sTypes}/>}
-      {page==='sessions'&&<SessionsPage sessions={sessions} speakers={speakers} setSessions={setSessions} sTypes={sTypes} tags={tags} doSave={doSave} documents={documents} setDocuments={setDocuments}/>}
+      {page==='sessions'&&<SessionsPage sessions={sessions} speakers={speakers} setSessions={setSessions} sTypes={sTypes} tags={tags} doSave={doSave} documents={documents} setDocuments={setDocuments} attendees={attendees}/>}
       {page==='speakers'&&<SpeakersPage speakers={speakers} sessions={sessions} setSpeakers={setSpeakers} sTypes={sTypes} doSave={doSave}/>}
       {page==='attendees'&&<AttendeesPage attendees={attendees} setAttendees={setAttendees} doSave={doSave}/>}
       {page==='labels'&&<LabelsPage sTypes={sTypes} setSTypes={setSTypes} tags={tags} setTags={setTags} doSave={doSave}/>}
@@ -1348,10 +1356,10 @@ export default function App(){
       {page==='announcements'&&<AnnouncementsPage announcements={announcements} setAnnouncements={setAnnouncements} doSave={doSave} curUser={curUser} isAdmin={isAdmin}/>}
       {page==='documents'&&<DocumentsPage documents={documents} setDocuments={setDocuments} sessions={sessions} doSave={doSave} curUser={curUser} isAdmin={isAdmin}/>}
       {page==='settings'&&<SettingsPage event={event} setEvent={setEvent} doSave={doSave}/>}
-      {page==='my-schedule'&&<AttendeeSchedulePage sessions={sessions} speakers={speakers} sTypes={sTypes} tags={tags} event={event} curUser={curUser} attendees={attendees} setAttendees={setAttendees} doSave={doSave}/>}
-      {page==='browse'&&<AttendeeBrowsePage sessions={sessions} speakers={speakers} sTypes={sTypes} tags={tags} curUser={curUser} attendees={attendees} setAttendees={setAttendees} doSave={doSave}/>}
+      {(page==='my-schedule')&&<AttendeeSchedulePage sessions={sessions} speakers={speakers} sTypes={sTypes} tags={tags} event={event} curUser={curUser} attendees={attendees} setAttendees={setAttendees} doSave={doSave}/>}
+      {(page==='browse')&&<AttendeeBrowsePage sessions={sessions} speakers={speakers} sTypes={sTypes} tags={tags} curUser={curUser} attendees={attendees} setAttendees={setAttendees} doSave={doSave}/>}
       {page==='my-profile'&&<AttendeeProfilePage curUser={curUser} acct={curAcct} setAcct={setCurAcct} setCurUser={setCurUser} doSave={doSave}/>}
-      {page==='speaker-sessions'&&<SpeakerSessionsPage sessions={sessions} speakers={speakers} setSessions={setSessions} sTypes={sTypes} tags={tags} doSave={doSave} curUser={curUser}/>}
+      {page==='speaker-sessions'&&<SpeakerSessionsPage sessions={sessions} speakers={speakers} setSessions={setSessions} sTypes={sTypes} tags={tags} doSave={doSave} curUser={curUser} attendees={attendees} documents={documents} setDocuments={setDocuments}/>}
       {page==='speaker-profile'&&<ProfilePage curUser={curUser} acct={curAcct} setAcct={setCurAcct} setCurUser={setCurUser} doSave={doSave}/>}
     </main></div>
   </>;
