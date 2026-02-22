@@ -1239,9 +1239,6 @@ function DocumentsPage({documents,setDocuments,sessions,doSave,curUser,isAdmin})
   </div>;
 }
 
-// ═══ EVENT SWITCHER COMPONENT ═══  </div>;
-}
-
 // ═══ EVENT SWITCHER COMPONENT ═══
 function EventSwitcher({eventsList,curEvent,onSwitch,onCreate,onDelete,isAdmin}){
   const[open,setOpen]=useState(false);const[creating,setCreating]=useState(false);
