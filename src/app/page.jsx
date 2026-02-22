@@ -448,7 +448,7 @@ function SpeakerForm({speaker,onSave,onClose}){
     <div className="fg"><label className="fl">Color</label><div className="cpicker">{AVATAR_COLORS.map(c=><div key={c} className={`cdot${f.color===c?' sel':''}`} style={{background:c}} onClick={()=>set('color',c)}/>)}<input type="color" value={f.color} onChange={e=>set('color',e.target.value)} style={{width:28,height:28,border:'none',borderRadius:'50%',cursor:'pointer',marginLeft:4}}/></div></div>
     <div className="factions"><button className="btn btn-s" onClick={onClose}>Cancel</button><button className="btn btn-p" onClick={()=>{if(f.name)onSave({...f,id:f.id||`s-${uid()}`})}}>{speaker?'Update':'Add'}</button></div></>;
 }
-function SessionForm({session,speakers,sTypes,tags,onSave,onClose}){
+function SessionForm({session,speakers,sTypes,tags,onSave,onClose,documents,setDocuments,doSave}){
   const[f,setF]=useState(session||{title:'',description:'',track:'Main Stage',startTime:'09:00',endTime:'10:00',date:'2026-03-15',speakers:[],type:sTypes[0]?.value||'talk',room:'',tags:[],breakoutNum:0,signups:[]});
   const set=(k,v)=>setF(p=>({...p,[k]:v}));const tog=(k,id)=>set(k,f[k].includes(id)?f[k].filter(x=>x!==id):[...f[k],id]);
   return <><div className="fg"><label className="fl">Title *</label><input className="fi" value={f.title} onChange={e=>set('title',e.target.value)}/></div>
@@ -458,6 +458,21 @@ function SessionForm({session,speakers,sTypes,tags,onSave,onClose}){
     <div className="frow"><div className="fg"><label className="fl">Room</label><input className="fi" value={f.room} onChange={e=>set('room',e.target.value)}/></div><div className="fg"><label className="fl">Breakout #</label><input className="fi" type="number" min="0" value={f.breakoutNum} onChange={e=>set('breakoutNum',parseInt(e.target.value)||0)}/></div></div>
     <div className="fg"><label className="fl">Speakers</label><div style={{display:'flex',flexWrap:'wrap',gap:6}}>{speakers.map(s=><button key={s.id} type="button" className={`btn btn-sm ${f.speakers.includes(s.id)?'btn-p':'btn-s'}`} onClick={()=>tog('speakers',s.id)}>{s.name}</button>)}</div></div>
     <div className="fg"><label className="fl">Tags</label><div style={{display:'flex',flexWrap:'wrap',gap:6}}>{tags.map(t=><button key={t.id} type="button" className={`btn btn-sm ${f.tags.includes(t.id)?'btn-p':'btn-s'}`} onClick={()=>tog('tags',t.id)} style={f.tags.includes(t.id)?{background:t.color}:{}}>{t.label}</button>)}</div></div>
+    {session&&documents&&<div style={{marginTop:8,paddingTop:12,borderTop:'1px solid var(--b1)'}}>
+      <label className="fl">Session Documents</label>
+      {documents.filter(d=>d.sessionId===session?.id).map(d=><div key={d.id} style={{display:'flex',alignItems:'center',gap:8,padding:'6px 0',fontSize:12}}>
+        <span style={{fontSize:16}}>{{pdf:'📄',doc:'📝',xls:'📊',ppt:'📊',img:'🖼️'}[d.type]||'📎'}</span>
+        <span style={{flex:1,color:'var(--t2)'}}>{d.name}</span>
+        <button className="btn btn-g btn-sm" style={{color:'var(--err)'}} onClick={()=>{setDocuments(p=>p.filter(x=>x.id!==d.id));doSave()}}>{I.trash}</button>
+      </div>)}
+      <div style={{marginTop:6}}><button className="btn btn-s btn-sm" type="button" onClick={()=>{
+        const inp=document.createElement('input');inp.type='file';inp.onchange=e=>{const fl=e.target.files?.[0];if(!fl)return;
+          const ext=fl.name.split('.').pop().toLowerCase();
+          const tp={pdf:'pdf',doc:'doc',docx:'doc',xls:'xls',xlsx:'xls',ppt:'ppt',pptx:'ppt',png:'img',jpg:'img',jpeg:'img'}[ext]||'link';
+          const r=new FileReader();r.onload=ev=>{const doc={id:'doc-'+uid(),name:fl.name.replace(/\.[^.]+$/,''),url:ev.target.result,type:tp,size:fl.size,uploadedBy:'',createdAt:new Date().toISOString(),sessionId:session.id,fileName:fl.name,mime:fl.type};
+          setDocuments(p=>[...p,doc]);doSave()};r.readAsDataURL(fl)};inp.click();
+      }}>{I.plus} Attach File</button></div>
+    </div>}
     <div className="factions"><button className="btn btn-s" onClick={onClose}>Cancel</button><button className="btn btn-p" onClick={()=>{if(f.title)onSave({...f,id:f.id||`ss-${uid()}`,signups:f.signups||[]})}}>{session?'Update':'Create'}</button></div></>;
 }
 function AttendeeForm({attendee,onSave,onClose}){const[f,setF]=useState(attendee||{name:'',email:'',ticket:'General',checkedIn:false});const set=(k,v)=>setF(p=>({...p,[k]:v}));return <><div className="frow"><div className="fg"><label className="fl">Name *</label><input className="fi" value={f.name} onChange={e=>set('name',e.target.value)}/></div><div className="fg"><label className="fl">Email</label><input className="fi" value={f.email} onChange={e=>set('email',e.target.value)}/></div></div><div className="fg"><label className="fl">Ticket</label><select className="fsel" value={f.ticket} onChange={e=>set('ticket',e.target.value)}><option>VIP</option><option>General</option><option>Student</option></select></div><div className="factions"><button className="btn btn-s" onClick={onClose}>Cancel</button><button className="btn btn-p" onClick={()=>{if(f.name)onSave({...f,id:f.id||`a-${uid()}`})}}>{attendee?'Update':'Add'}</button></div></>}
@@ -661,7 +676,7 @@ function SpeakersPage({speakers,sessions,setSpeakers,sTypes,doSave}){
   </div>;
 }
 
-function SessionsPage({sessions,speakers,setSessions,sTypes,tags,doSave}){
+function SessionsPage({sessions,speakers,setSessions,sTypes,tags,doSave,documents,setDocuments}){
   const[modal,setModal]=useState(null);const[search,setSearch]=useState('');const[fT,setFT]=useState('all');const[fTy,setFTy]=useState('all');
   const save=s=>{setSessions(p=>p.find(x=>x.id===s.id)?p.map(x=>x.id===s.id?s:x):[...p,s]);setModal(null);doSave()};
   const del=id=>{setSessions(p=>p.filter(x=>x.id!==id));doSave()};
@@ -702,7 +717,7 @@ function SessionsPage({sessions,speakers,setSessions,sTypes,tags,doSave}){
           </div>
         </div>})}</div>})}
     {fil.length===0&&sessions.length>0&&<div style={{textAlign:'center',padding:60,color:'var(--t3)'}}>No matching sessions</div>}</>}
-    {modal&&<Modal title={modal===true?'Create Session':'Edit Session'} onClose={()=>setModal(null)} wide><SessionForm session={modal===true?null:modal} speakers={speakers} sTypes={sTypes} tags={tags} onSave={save} onClose={()=>setModal(null)}/></Modal>}
+    {modal&&<Modal title={modal===true?'Create Session':'Edit Session'} onClose={()=>setModal(null)} wide><SessionForm session={modal===true?null:modal} speakers={speakers} sTypes={sTypes} tags={tags} onSave={save} onClose={()=>setModal(null)} documents={documents} setDocuments={setDocuments} doSave={doSave}/></Modal>}
   </div>;
 }
 
@@ -840,7 +855,7 @@ function LabelsPage({sTypes,setSTypes,tags,setTags,doSave}){
   const dT=v=>{setSTypes(p=>p.filter(x=>x.value!==v));doSave()};
   const sTg=t=>{setTags(p=>p.find(x=>x.id===t.id)?p.map(x=>x.id===t.id?t:x):[...p,t]);setM(null);doSave()};
   const dTg=id=>{setTags(p=>p.filter(x=>x.id!==id));doSave()};
-  return <div><div className="ph"><div><div className="pt">Labels & Tags</div></div></div>
+  return <div><div className="ph"><div><div className="pt">Labels & Tags</div><div className="ps">Organize sessions with types and tags</div></div></div>
     <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:20}}>
       <div><div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:10}}><span style={{fontSize:13,fontWeight:700}}>Session Types</span><button className="btn btn-p btn-sm" onClick={()=>setM({k:'type'})}>{I.plus} Add</button></div><div className="lc">{sTypes.map(t=><div key={t.value} className="li pc"><div style={{width:22,height:22,borderRadius:5,background:t.color,flexShrink:0}}/><div className="pi"><div className="pn">{t.label}</div><div className="pd">{t.value}</div></div><div className="pa"><button className="btn btn-g btn-sm" onClick={()=>setM({k:'type',i:t})}>{I.edit}</button><button className="btn btn-g btn-sm" style={{color:'var(--err)'}} onClick={()=>dT(t.value)}>{I.trash}</button></div></div>)}</div></div>
       <div><div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:10}}><span style={{fontSize:13,fontWeight:700}}>Tags</span><button className="btn btn-p btn-sm" onClick={()=>setM({k:'tag'})}>{I.plus} Add</button></div><div className="lc">{tags.map(t=><div key={t.id} className="li pc"><div style={{width:22,height:22,borderRadius:5,background:t.color,flexShrink:0}}/><div className="pi"><div className="pn">{t.label}</div></div><div className="pa"><button className="btn btn-g btn-sm" onClick={()=>setM({k:'tag',i:t})}>{I.edit}</button><button className="btn btn-g btn-sm" style={{color:'var(--err)'}} onClick={()=>dTg(t.id)}>{I.trash}</button></div></div>)}{tags.length===0&&<div style={{padding:24,textAlign:'center',color:'var(--t3)',fontSize:12}}>None</div>}</div></div>
@@ -1099,7 +1114,7 @@ function SpeakerSessionsPage({sessions,speakers,setSessions,sTypes,tags,doSave,c
         <div style={{flex:1,minWidth:160}}><div style={{display:'flex',alignItems:'center',gap:5,flexWrap:'wrap',marginBottom:2}}><STag type={s.type} types={sTypes}/>{s.track&&<span style={{fontSize:9,color:'var(--t3)',fontWeight:600}}>{s.track}</span>}</div><div style={{fontSize:13,fontWeight:600}}>{s.title}</div>{s.description&&<div style={{fontSize:11,color:'var(--t2)',marginTop:2}}>{s.description.slice(0,120)}{s.description.length>120?'...':''}</div>}</div>
         <button className="btn btn-p btn-sm" onClick={()=>setModal(s)}>{I.edit} Edit</button>
       </div></div>})}
-    {modal&&<Modal title="Edit Session" onClose={()=>setModal(null)} wide><SessionForm session={modal} speakers={speakers} sTypes={sTypes} tags={tags} onSave={save} onClose={()=>setModal(null)}/></Modal>}
+    {modal&&<Modal title="Edit Session" onClose={()=>setModal(null)} wide><SessionForm session={modal} speakers={speakers} sTypes={sTypes} tags={tags} onSave={save} onClose={()=>setModal(null)} documents={documents} setDocuments={setDocuments} doSave={doSave}/></Modal>}
   </div>;
 }
 
@@ -1218,6 +1233,7 @@ export default function App(){
         } else { localStorage.removeItem('eventide_session'); }
       }
     }catch(e){}
+    try{const el=localStorage.getItem('ev_list');if(el){const parsed=JSON.parse(el);if(parsed.length)setEventsList(parsed)};const ec=localStorage.getItem('ev_cur');if(ec)setCurEventId(ec)}catch(e){}
     setLoaded(true);
   })()},[]);
 
@@ -1231,7 +1247,7 @@ export default function App(){
   const doSaveAccts=useCallback(()=>{setTimeout(()=>{saveAccounts(accountsList);flash()},50)},[accountsList]);
   const flash=()=>{setToast('Saved!');setTimeout(()=>setToast(''),1500)};
   const cacheAndSwitch=(id)=>{const cache=JSON.parse(localStorage.getItem('ev_cache')||'{}');cache[curEventId]={event,speakers,sessions,attendees,announcements,documents,sTypes,tags,aC,aL,aF};localStorage.setItem('ev_cache',JSON.stringify(cache));setCurEventId(id);const cached=cache[id];const evInfo=eventsList.find(x=>x.id===id);if(cached){setEvent(cached.event||{name:evInfo?.name||'',date:evInfo?.date||'',endDate:'',location:'',description:''});setSpeakers(cached.speakers||[]);setSessions(cached.sessions||[]);setAttendees(cached.attendees||[]);setAnnouncements(cached.announcements||[]);setDocuments(cached.documents||[]);if(cached.sTypes)setSTypes(cached.sTypes);if(cached.tags)setTags(cached.tags);if(cached.aC)setAC(cached.aC);if(cached.aL)setAL(cached.aL);if(cached.aF)setAF(cached.aF);}else{setEvent({name:evInfo?.name||'',date:evInfo?.date||'',endDate:'',location:'',description:''});setSpeakers([]);setSessions([]);setAttendees([]);setAnnouncements([]);setDocuments([]);}setEvSwitcherOpen(false)};
-  const createNewEv=(nm,dt)=>{const nid='ev-'+uid();const nev={id:nid,name:nm,date:dt||'',endDate:dt||'',location:'',description:''};const cache=JSON.parse(localStorage.getItem('ev_cache')||'{}');cache[curEventId]={event,speakers,sessions,attendees,announcements,documents,sTypes,tags,aC,aL,aF};localStorage.setItem('ev_cache',JSON.stringify(cache));setEventsList(p=>[...p,nev]);setCurEventId(nid);setEvent({name:nm,date:dt||'',endDate:dt||'',location:'',description:''});setSpeakers([]);setSessions([]);setAttendees([]);setAnnouncements([]);setDocuments([]);setEvSwitcherOpen(false);setCreatingEv(false);setNewEvName('');setNewEvDate('')};
+  const createNewEv=(nm,dt)=>{const nid='ev-'+uid();const nev={id:nid,name:nm,date:dt||'',endDate:dt||'',location:'',description:''};const cache=JSON.parse(localStorage.getItem('ev_cache')||'{}');cache[curEventId]={event,speakers,sessions,attendees,announcements,documents,sTypes,tags,aC,aL,aF};localStorage.setItem('ev_cache',JSON.stringify(cache));setEventsList(p=>{const n=[...p,nev];try{localStorage.setItem('ev_list',JSON.stringify(n))}catch(e){}return n});setCurEventId(nid);setEvent({name:nm,date:dt||'',endDate:dt||'',location:'',description:''});setSpeakers([]);setSessions([]);setAttendees([]);setAnnouncements([]);setDocuments([]);setEvSwitcherOpen(false);setCreatingEv(false);setNewEvName('');setNewEvDate('')};
 
 
   const doSave=useCallback(()=>{if(!curAcct)return;setTimeout(()=>{
@@ -1245,6 +1261,8 @@ export default function App(){
   const handleLogout=()=>{setCurUser(null);setCurAcct(null);setPage('dashboard');setSidebarOpen(false);try{localStorage.removeItem('eventide_session');localStorage.removeItem('ev_cache')}catch(e){}};
 
   useEffect(()=>{if(curAcct)setAccountsList(p=>p.map(a=>a.id===curAcct.id?curAcct:a))},[curAcct]);
+  useEffect(()=>{try{localStorage.setItem('ev_list',JSON.stringify(eventsList))}catch(e){}},[eventsList]);
+  useEffect(()=>{try{localStorage.setItem('ev_cur',curEventId)}catch(e){}},[curEventId]);
 
   if(!loaded)return <div style={{display:'flex',alignItems:'center',justifyContent:'center',height:'100vh',background:'var(--bg)'}}><style>{CSS}</style><div style={{color:'var(--t2)'}}>Loading...</div></div>;
   if(!curUser)return <><style>{CSS}</style><LoginScreen accountsList={accountsList} onLogin={handleLogin} onRegister={(reg)=>{
@@ -1318,7 +1336,7 @@ export default function App(){
     </nav>
     <main className="mn">
       {page==='dashboard'&&<DashboardPage speakers={speakers} sessions={sessions} attendees={attendees} sTypes={sTypes}/>}
-      {page==='sessions'&&<SessionsPage sessions={sessions} speakers={speakers} setSessions={setSessions} sTypes={sTypes} tags={tags} doSave={doSave}/>}
+      {page==='sessions'&&<SessionsPage sessions={sessions} speakers={speakers} setSessions={setSessions} sTypes={sTypes} tags={tags} doSave={doSave} documents={documents} setDocuments={setDocuments}/>}
       {page==='speakers'&&<SpeakersPage speakers={speakers} sessions={sessions} setSpeakers={setSpeakers} sTypes={sTypes} doSave={doSave}/>}
       {page==='attendees'&&<AttendeesPage attendees={attendees} setAttendees={setAttendees} doSave={doSave}/>}
       {page==='labels'&&<LabelsPage sTypes={sTypes} setSTypes={setSTypes} tags={tags} setTags={setTags} doSave={doSave}/>}
