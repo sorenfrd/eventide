@@ -129,6 +129,21 @@ const saveAcctData = async (acctId, d) => {
     const { data: existAg } = await sb.from('agenda_settings').select('id').eq('account_id', acctId).limit(1).single();
     if (existAg) await sb.from('agenda_settings').update(agRow).eq('id', existAg.id);
     else await sb.from('agenda_settings').insert(agRow);
+    // Save documents to Supabase
+    await sb.from('documents').delete().eq('account_id', acctId);
+    if (d.documents?.length) {
+      await sb.from('documents').insert(d.documents.map(doc => ({
+        id: doc.id, account_id: acctId, name: doc.name, url: doc.url || '', type: doc.type || 'link',
+        session_id: doc.sessionId || null, uploaded_by: doc.uploadedBy || ''
+      })));
+    }
+    // Save announcements to Supabase
+    await sb.from('announcements').delete().eq('account_id', acctId);
+    if (d.announcements?.length) {
+      await sb.from('announcements').insert(d.announcements.map(a => ({
+        id: a.id, account_id: acctId, title: a.title, body: a.body || '', author: a.author || '', pinned: a.pinned || false
+      })));
+    }
   } catch (e) { console.error('saveAcctData error:', e); }
 };
 
@@ -175,7 +190,13 @@ const loadAcctData = async (acctId) => {
     // Only return data object if we actually found something
     const hasData = event || speakers.length || sessions.length || attendees.length;
     if (!hasData) return null;
-    return { event, speakers, sessions, attendees, sTypes: sTypes.length ? sTypes : null, tags: tags.length ? tags : null, aC, aL, aF };
+    // Load documents from Supabase
+    const { data: docData } = await sb.from('documents').select('*').eq('account_id', acctId);
+    const documents = (docData || []).map(d => ({ id: d.id, name: d.name, url: d.url || '', type: d.type || 'link', sessionId: d.session_id || null, uploadedBy: d.uploaded_by || '', createdAt: d.created_at }));
+    // Load announcements from Supabase
+    const { data: annData } = await sb.from('announcements').select('*').eq('account_id', acctId).order('created_at', { ascending: false });
+    const announcements = (annData || []).map(a => ({ id: a.id, title: a.title, body: a.body || '', author: a.author || '', pinned: a.pinned || false, createdAt: a.created_at }));
+    return { event, speakers, sessions, attendees, sTypes: sTypes.length ? sTypes : null, tags: tags.length ? tags : null, aC, aL, aF, documents, announcements };
   } catch (e) { console.error('loadAcctData error:', e); return null; }
 };
 
@@ -1296,7 +1317,10 @@ export default function App(){
               if(d.sessions?.length)setSessions(d.sessions);if(d.attendees?.length)setAttendees(d.attendees);
               if(d.sTypes?.length)setSTypes(d.sTypes);if(d.tags?.length)setTags(d.tags);
               if(d.aC)setAC(d.aC);if(d.aL)setAL(d.aL);if(d.aF)setAF(d.aF);
+              if(d.documents)setDocuments(d.documents);if(d.announcements)setAnnouncements(d.announcements);
             }
+            // Load events list from Supabase
+            if(sb){try{const{data:evts}=await sb.from('events').select('*').eq('account_id',acct.id).order('date',{ascending:true});if(evts?.length){setEventsList(evts.map(e=>({id:e.id,name:e.name,date:e.date||'',endDate:e.end_date||'',location:e.location||'',description:e.description||''})));setCurEventId(evts[0].id)}}catch(e){}}
             setPage(user.role==='attendee'?'my-schedule':user.role==='speaker'?'my-schedule':'dashboard');
           } else { localStorage.removeItem('eventide_session'); }
         } else { localStorage.removeItem('eventide_session'); }
@@ -1311,18 +1335,27 @@ export default function App(){
     if(d.sessions?.length)setSessions(d.sessions);if(d.attendees?.length)setAttendees(d.attendees);
     if(d.sTypes?.length)setSTypes(d.sTypes);if(d.tags?.length)setTags(d.tags);
     if(d.aC)setAC(d.aC);if(d.aL)setAL(d.aL);if(d.aF)setAF(d.aF);
+    if(d.documents)setDocuments(d.documents);if(d.announcements)setAnnouncements(d.announcements);
   }},[]);
 
   const doSaveAccts=useCallback(()=>{setTimeout(()=>{saveAccounts(accountsList);flash()},50)},[accountsList]);
   const flash=()=>{setToast('Saved!');setTimeout(()=>setToast(''),1500)};
-  const cacheAndSwitch=(id)=>{const cache=JSON.parse(localStorage.getItem('ev_cache')||'{}');cache[curEventId]={event,speakers,sessions,attendees,announcements,documents,sTypes,tags,aC,aL,aF};localStorage.setItem('ev_cache',JSON.stringify(cache));setCurEventId(id);const cached=cache[id];const evInfo=eventsList.find(x=>x.id===id);if(cached){setEvent(cached.event||{name:evInfo?.name||'',date:evInfo?.date||'',endDate:'',location:'',description:''});setSpeakers(cached.speakers||[]);setSessions(cached.sessions||[]);setAttendees(cached.attendees||[]);setAnnouncements(cached.announcements||[]);setDocuments(cached.documents||[]);if(cached.sTypes)setSTypes(cached.sTypes);if(cached.tags)setTags(cached.tags);if(cached.aC)setAC(cached.aC);if(cached.aL)setAL(cached.aL);if(cached.aF)setAF(cached.aF);}else{setEvent({name:evInfo?.name||'',date:evInfo?.date||'',endDate:'',location:'',description:''});setSpeakers([]);setSessions([]);setAttendees([]);setAnnouncements([]);setDocuments([]);}setEvSwitcherOpen(false)};
-  const createNewEv=(nm,dt)=>{const nid='ev-'+uid();const nev={id:nid,name:nm,date:dt||'',endDate:dt||'',location:'',description:''};const cache=JSON.parse(localStorage.getItem('ev_cache')||'{}');cache[curEventId]={event,speakers,sessions,attendees,announcements,documents,sTypes,tags,aC,aL,aF};localStorage.setItem('ev_cache',JSON.stringify(cache));setEventsList(p=>{const n=[...p,nev];try{localStorage.setItem('ev_list',JSON.stringify(n))}catch(e){}return n});setCurEventId(nid);setEvent({name:nm,date:dt||'',endDate:dt||'',location:'',description:''});setSpeakers([]);setSessions([]);setAttendees([]);setAnnouncements([]);setDocuments([]);setEvSwitcherOpen(false);setCreatingEv(false);setNewEvName('');setNewEvDate('')};
+  const cacheAndSwitch=async(id)=>{const cache=JSON.parse(localStorage.getItem('ev_cache')||'{}');cache[curEventId]={event,speakers,sessions,attendees,announcements,documents,sTypes,tags,aC,aL,aF};localStorage.setItem('ev_cache',JSON.stringify(cache));setCurEventId(id);const cached=cache[id];const evInfo=eventsList.find(x=>x.id===id);if(cached){setEvent(cached.event||{name:evInfo?.name||'',date:evInfo?.date||'',endDate:'',location:'',description:''});setSpeakers(cached.speakers||[]);setSessions(cached.sessions||[]);setAttendees(cached.attendees||[]);setAnnouncements(cached.announcements||[]);setDocuments(cached.documents||[]);if(cached.sTypes)setSTypes(cached.sTypes);if(cached.tags)setTags(cached.tags);if(cached.aC)setAC(cached.aC);if(cached.aL)setAL(cached.aL);if(cached.aF)setAF(cached.aF);}else{setEvent({name:evInfo?.name||'',date:evInfo?.date||'',endDate:'',location:'',description:''});setSpeakers([]);setSessions([]);setAttendees([]);setAnnouncements([]);setDocuments([]);}setEvSwitcherOpen(false);if(sb){try{const{data:evts}=await sb.from('events').select('*').eq('account_id',curAcct.id).order('date',{ascending:true});if(evts?.length)setEventsList(evts.map(e=>({id:e.id,name:e.name,date:e.date||'',endDate:e.end_date||'',location:e.location||'',description:e.description||''})))}catch(e){}}};
+  const createNewEv=async(nm,dt)=>{const nid='ev-'+uid();const nev={id:nid,name:nm,date:dt||'',endDate:dt||'',location:'',description:''};if(sb){try{await sb.from('events').insert({id:nid,account_id:curAcct.id,name:nm,date:dt||null,end_date:dt||null,location:'',description:''})}catch(e){console.error('createNewEv:',e)}}const cache=JSON.parse(localStorage.getItem('ev_cache')||'{}');cache[curEventId]={event,speakers,sessions,attendees,announcements,documents,sTypes,tags,aC,aL,aF};localStorage.setItem('ev_cache',JSON.stringify(cache));setEventsList(p=>{const n=[...p,nev];try{localStorage.setItem('ev_list',JSON.stringify(n))}catch(e){}return n});setCurEventId(nid);setEvent({name:nm,date:dt||'',endDate:dt||'',location:'',description:''});setSpeakers([]);setSessions([]);setAttendees([]);setAnnouncements([]);setDocuments([]);setEvSwitcherOpen(false);setCreatingEv(false);setNewEvName('');setNewEvDate('')};
 
 
   const doSave=useCallback(()=>{if(!curAcct)return;setTimeout(()=>{
     saveAcctData(curAcct.id,{event,speakers,sessions,attendees,sTypes,tags,aC,aL,aF,announcements,documents});
     saveAccounts(accountsList);flash();
   },50)},[curAcct,event,speakers,sessions,attendees,sTypes,tags,aC,aL,aF,accountsList]);
+
+  // Refresh all data from Supabase (called on page nav to ensure freshness)
+  const refreshFromDb=useCallback(async()=>{if(!curAcct)return;const d=await loadAcctData(curAcct.id);if(d){
+    if(d.event)setEvent(d.event);if(d.speakers)setSpeakers(d.speakers);if(d.sessions)setSessions(d.sessions);
+    if(d.attendees)setAttendees(d.attendees);if(d.sTypes)setSTypes(d.sTypes);if(d.tags)setTags(d.tags);
+    if(d.aC)setAC(d.aC);if(d.aL)setAL(d.aL);if(d.aF)setAF(d.aF);
+    if(d.documents)setDocuments(d.documents);if(d.announcements)setAnnouncements(d.announcements);
+  }},[curAcct]);
 
   const handleLogin=(user,acct)=>{setCurUser(user);setCurAcct(acct);loadAcct(acct);
     try{localStorage.setItem('eventide_session',JSON.stringify({userId:user.id,acctId:acct.id}))}catch(e){}
@@ -1363,7 +1396,7 @@ export default function App(){
     {section:''},{id:'settings',label:'Settings',icon:I.settings},
   ];
 
-  const navClick=(id)=>{setPage(id);setSidebarOpen(false)};
+  const navClick=(id)=>{setPage(id);setSidebarOpen(false);refreshFromDb()};
 
   return <><style>{CSS}</style>{toast&&<div className="save-toast">{I.check} {toast}</div>}
     <div className="mobile-header">
