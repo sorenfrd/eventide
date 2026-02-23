@@ -193,7 +193,7 @@ const loadAcctData = async (acctId) => {
     if (!hasData) return null;
     // Load documents
     const { data: docData } = await sb.from('documents').select('*').eq('account_id', acctId);
-    const documents = (docData || []).map(d => ({ id: d.id, name: d.name, url: d.url || '', type: d.type || 'link', sessionId: d.session_id, uploadedBy: d.uploaded_by || '', fileName: d.file_name || '', createdAt: d.created_at }));
+    const documents = (docData || []).map(d => ({ id: d.id, name: d.name, url: d.url || '', type: d.type || 'link', sessionId: d.session_id, uploadedBy: d.uploaded_by || '', createdAt: d.created_at }));
     // Load announcements
     const { data: annData } = await sb.from('announcements').select('*').eq('account_id', acctId).order('created_at', { ascending: false });
     const announcements = (annData || []).map(a => ({ id: a.id, title: a.title, body: a.body || '', author: a.author || '', pinned: a.pinned || false, createdAt: a.created_at }));
@@ -1286,6 +1286,8 @@ function DocumentsPage({documents,setDocuments,sessions,doSave,curUser,isAdmin})
 export default function App(){
   const[curUser,setCurUser]=useState(null);const[curAcct,setCurAcct]=useState(null);
   const[accountsList,setAccountsList]=useState(SEED_ACCOUNTS_LIST);
+  const saveTimer=useRef(null);
+  const dataReady=useRef(false);
   const[loaded,setLoaded]=useState(false);const[toast,setToast]=useState('');const[page,setPage]=useState('dashboard');
   const[event,setEvent]=useState(SEED_EVENT);const[speakers,setSpeakers]=useState(SEED_SPEAKERS);
   const[sessions,setSessions]=useState(SEED_SESSIONS);const[attendees,setAttendees]=useState(SEED_ATTENDEES);
@@ -1327,7 +1329,7 @@ export default function App(){
         } else { localStorage.removeItem('eventide_session'); }
       }
     }catch(e){}
-    setLoaded(true);
+    setLoaded(true);dataReady.current=true;
   })()},[]);
 
   const loadAcct=useCallback(async(acct)=>{const d=await loadAcctData(acct.id);if(d){
@@ -1367,16 +1369,26 @@ export default function App(){
     setEventsList(p=>{const n=[...p,nev];try{localStorage.setItem('ev_list',JSON.stringify(n))}catch(e){}return n});setCurEventId(nid);setEvent({name:nm,date:dt||'',endDate:dt||'',location:'',description:''});setSpeakers([]);setSessions([]);setAttendees([]);setAnnouncements([]);setDocuments([]);setEvSwitcherOpen(false);setCreatingEv(false);setNewEvName('');setNewEvDate('')};
 
 
-  const doSave=useCallback(async()=>{if(!curAcct)return;
-    await saveAcctData(curAcct.id,{event,speakers,sessions,attendees,sTypes,tags,aC,aL,aF,announcements,documents});
-    await saveAccounts(accountsList);flash();
+  // Auto-save: whenever any data state changes, save to Supabase after a short debounce
+  const doSave=useCallback(()=>{
+    if(!curAcct||!dataReady.current)return;
+    if(saveTimer.current)clearTimeout(saveTimer.current);
+    saveTimer.current=setTimeout(async()=>{
+      await saveAcctData(curAcct.id,{event,speakers,sessions,attendees,sTypes,tags,aC,aL,aF,announcements,documents});
+      await saveAccounts(accountsList);
+      flash();
+    },400);
   },[curAcct,event,speakers,sessions,attendees,sTypes,tags,aC,aL,aF,accountsList,announcements,documents]);
+  // Auto-trigger save when data changes (after initial load)
+  useEffect(()=>{
+    if(dataReady.current&&curAcct)doSave();
+  },[event,speakers,sessions,attendees,sTypes,tags,aC,aL,aF,announcements,documents]);
 
-  const handleLogin=async(user,acct)=>{setCurUser(user);setCurAcct(acct);await loadAcct(acct);
+  const handleLogin=async(user,acct)=>{dataReady.current=false;setCurUser(user);setCurAcct(acct);await loadAcct(acct);
     // Load events list from Supabase
     if(sb){try{const{data:evts}=await sb.from('events').select('*').eq('account_id',acct.id).order('created_at',{ascending:true});if(evts?.length){setEventsList(evts.map(e=>({id:e.id,name:e.name,date:e.date||'',endDate:e.end_date||'',location:e.location||'',description:e.description||''})));setCurEventId(evts[0].id)}}catch(e){}}
     try{localStorage.setItem('eventide_session',JSON.stringify({userId:user.id,acctId:acct.id}))}catch(e){}
-    setPage(user.role==='attendee'?'my-schedule':user.role==='speaker'?'my-schedule':'dashboard')};
+    setPage(user.role==='attendee'?'my-schedule':user.role==='speaker'?'my-schedule':'dashboard');dataReady.current=true};
   const handleLogout=()=>{setCurUser(null);setCurAcct(null);setPage('dashboard');setSidebarOpen(false);try{localStorage.removeItem('eventide_session');localStorage.removeItem('ev_cache')}catch(e){}};
 
   useEffect(()=>{if(curAcct)setAccountsList(p=>p.map(a=>a.id===curAcct.id?curAcct:a))},[curAcct]);
