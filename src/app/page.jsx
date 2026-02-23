@@ -1292,7 +1292,7 @@ export default function App(){
   const[sTypes,setSTypes]=useState(DEFAULT_SESSION_TYPES);const[tags,setTags]=useState(DEFAULT_TAGS);
   const[aC,setAC]=useState(DEFAULT_COLORS);const[aL,setAL]=useState(DEFAULT_LAYOUT);const[aF,setAF]=useState(DEFAULT_FEATURES);
   const[sidebarOpen,setSidebarOpen]=useState(false);
-  const[announcements,setAnnouncements]=useState([{id:'ann-1',title:'Welcome to TechForward 2026!',body:'We are excited to have you. Check the schedule for the latest updates.',author:'Admin User',createdAt:'2026-03-15T08:00:00Z',pinned:true}]);
+  const[announcements,setAnnouncements]=useState([]);
   const[documents,setDocuments]=useState([]);
   const[eventsList,setEventsList]=useState(()=>{try{const s=localStorage.getItem('ev_list');if(s){const p=JSON.parse(s);if(p.length)return p}}catch(e){}return[{id:'ev-default',name:'TechForward Summit 2026',date:'2026-03-15',endDate:'2026-03-15',location:'Austin Convention Center, TX',description:''}]});
   const[curEventId,setCurEventId]=useState(()=>{try{return localStorage.getItem('ev_cur')||'ev-default'}catch(e){return'ev-default'}});
