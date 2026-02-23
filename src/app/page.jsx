@@ -133,16 +133,16 @@ const saveAcctData = async (acctId, d) => {
     await sb.from('documents').delete().eq('account_id', acctId);
     if (d.documents?.length) {
       await sb.from('documents').insert(d.documents.map(doc => ({
-        id: doc.id, account_id: acctId, name: doc.name || '', url: doc.url || '', type: doc.type || 'link',
-        session_id: doc.sessionId || null, uploaded_by: doc.uploadedBy || ''
+        id: doc.id, account_id: acctId, name: doc.name || '', url: doc.url || '',
+        type: doc.type || 'link', session_id: doc.sessionId || null, uploaded_by: doc.uploadedBy || ''
       })));
     }
     // Save announcements
     await sb.from('announcements').delete().eq('account_id', acctId);
     if (d.announcements?.length) {
       await sb.from('announcements').insert(d.announcements.map(a => ({
-        id: a.id, account_id: acctId, title: a.title || '', body: a.body || '', author: a.author || '',
-        pinned: a.pinned || false
+        id: a.id, account_id: acctId, title: a.title || '', body: a.body || '',
+        author: a.author || '', pinned: a.pinned || false
       })));
     }
   } catch (e) { console.error('saveAcctData error:', e); }
@@ -188,15 +188,16 @@ const loadAcctData = async (acctId) => {
     const aL = agData?.layout ? { ...DEFAULT_LAYOUT, ...agData.layout } : null;
     const aF = agData?.features ? { ...DEFAULT_FEATURES, ...agData.features } : null;
 
-    // Only return data object if we actually found something
-    const hasData = event || speakers.length || sessions.length || attendees.length;
-    if (!hasData) return null;
     // Load documents
     const { data: docData } = await sb.from('documents').select('*').eq('account_id', acctId);
-    const documents = (docData || []).map(d => ({ id: d.id, name: d.name, url: d.url || '', type: d.type || 'link', sessionId: d.session_id, uploadedBy: d.uploaded_by || '', createdAt: d.created_at }));
+    const documents = (docData || []).map(d => ({ id: d.id, name: d.name, url: d.url || '', type: d.type || 'link', sessionId: d.session_id || null, uploadedBy: d.uploaded_by || '', createdAt: d.created_at }));
     // Load announcements
     const { data: annData } = await sb.from('announcements').select('*').eq('account_id', acctId).order('created_at', { ascending: false });
     const announcements = (annData || []).map(a => ({ id: a.id, title: a.title, body: a.body || '', author: a.author || '', pinned: a.pinned || false, createdAt: a.created_at }));
+
+    // Only return data object if we actually found something
+    const hasData = event || speakers.length || sessions.length || attendees.length;
+    if (!hasData) return null;
     return { event, speakers, sessions, attendees, sTypes: sTypes.length ? sTypes : null, tags: tags.length ? tags : null, aC, aL, aF, documents, announcements };
   } catch (e) { console.error('loadAcctData error:', e); return null; }
 };
@@ -1286,8 +1287,6 @@ function DocumentsPage({documents,setDocuments,sessions,doSave,curUser,isAdmin})
 export default function App(){
   const[curUser,setCurUser]=useState(null);const[curAcct,setCurAcct]=useState(null);
   const[accountsList,setAccountsList]=useState(SEED_ACCOUNTS_LIST);
-  const saveTimer=useRef(null);
-  const dataReady=useRef(false);
   const[loaded,setLoaded]=useState(false);const[toast,setToast]=useState('');const[page,setPage]=useState('dashboard');
   const[event,setEvent]=useState(SEED_EVENT);const[speakers,setSpeakers]=useState(SEED_SPEAKERS);
   const[sessions,setSessions]=useState(SEED_SESSIONS);const[attendees,setAttendees]=useState(SEED_ATTENDEES);
@@ -1296,8 +1295,8 @@ export default function App(){
   const[sidebarOpen,setSidebarOpen]=useState(false);
   const[announcements,setAnnouncements]=useState([]);
   const[documents,setDocuments]=useState([]);
-  const[eventsList,setEventsList]=useState(()=>{try{const s=localStorage.getItem('ev_list');if(s){const p=JSON.parse(s);if(p.length)return p}}catch(e){}return[{id:'ev-default',name:'TechForward Summit 2026',date:'2026-03-15',endDate:'2026-03-15',location:'Austin Convention Center, TX',description:''}]});
-  const[curEventId,setCurEventId]=useState(()=>{try{return localStorage.getItem('ev_cur')||'ev-default'}catch(e){return'ev-default'}});
+  const[eventsList,setEventsList]=useState([]);
+  const[curEventId,setCurEventId]=useState('');
   const[evSwitcherOpen,setEvSwitcherOpen]=useState(false);const[newEvName,setNewEvName]=useState('');const[newEvDate,setNewEvDate]=useState('');const[creatingEv,setCreatingEv]=useState(false);
 
   useEffect(()=>{(async()=>{
@@ -1320,16 +1319,13 @@ export default function App(){
               if(d.sessions?.length)setSessions(d.sessions);if(d.attendees?.length)setAttendees(d.attendees);
               if(d.sTypes?.length)setSTypes(d.sTypes);if(d.tags?.length)setTags(d.tags);
               if(d.aC)setAC(d.aC);if(d.aL)setAL(d.aL);if(d.aF)setAF(d.aF);
-              if(d.documents?.length)setDocuments(d.documents);if(d.announcements?.length)setAnnouncements(d.announcements);
             }
-            // Load events list from Supabase
-            if(sb){try{const{data:evts}=await sb.from('events').select('*').eq('account_id',acct.id).order('created_at',{ascending:true});if(evts?.length){setEventsList(evts.map(e=>({id:e.id,name:e.name,date:e.date||'',endDate:e.end_date||'',location:e.location||'',description:e.description||''})));setCurEventId(evts[0].id)}}catch(e){}}
             setPage(user.role==='attendee'?'my-schedule':user.role==='speaker'?'my-schedule':'dashboard');
           } else { localStorage.removeItem('eventide_session'); }
         } else { localStorage.removeItem('eventide_session'); }
       }
     }catch(e){}
-    setLoaded(true);dataReady.current=true;
+    setLoaded(true);
   })()},[]);
 
   const loadAcct=useCallback(async(acct)=>{const d=await loadAcctData(acct.id);if(d){
@@ -1340,61 +1336,26 @@ export default function App(){
     if(d.documents?.length)setDocuments(d.documents);if(d.announcements?.length)setAnnouncements(d.announcements);
   }},[]);
 
-  const doSaveAccts=useCallback(async()=>{await saveAccounts(accountsList);flash()},[accountsList]);
+  const doSaveAccts=useCallback(()=>{saveAccounts(accountsList);flash()},[accountsList]);
   const flash=()=>{setToast('Saved!');setTimeout(()=>setToast(''),1500)};
-  const cacheAndSwitch=async(id)=>{
-    // Save current state to Supabase first
-    if(curAcct)await saveAcctData(curAcct.id,{event,speakers,sessions,attendees,sTypes,tags,aC,aL,aF,announcements,documents});
-    setCurEventId(id);
-    // Load the target event info
-    const evInfo=eventsList.find(x=>x.id===id);
-    if(evInfo){setEvent({name:evInfo.name||'',date:evInfo.date||'',endDate:evInfo.endDate||'',location:evInfo.location||'',description:evInfo.description||''});}
-    else{setEvent({name:'',date:'',endDate:'',location:'',description:''});}
-    // For now, clear data — user loads fresh on next doSave
-    setSpeakers([]);setSessions([]);setAttendees([]);setAnnouncements([]);setDocuments([]);
-    setEvSwitcherOpen(false);
-    // Reload from Supabase
-    if(curAcct){const d=await loadAcctData(curAcct.id);if(d){
-      if(d.speakers?.length)setSpeakers(d.speakers);if(d.sessions?.length)setSessions(d.sessions);
-      if(d.attendees?.length)setAttendees(d.attendees);if(d.sTypes?.length)setSTypes(d.sTypes);
-      if(d.tags?.length)setTags(d.tags);if(d.aC)setAC(d.aC);if(d.aL)setAL(d.aL);if(d.aF)setAF(d.aF);
-      if(d.documents?.length)setDocuments(d.documents);if(d.announcements?.length)setAnnouncements(d.announcements);
-    }}
-  };
-  const createNewEv=async(nm,dt)=>{const nid='ev-'+uid();const nev={id:nid,name:nm,date:dt||'',endDate:dt||'',location:'',description:''};
-    // Insert into Supabase
-    if(sb){try{await sb.from('events').insert({id:nid,account_id:curAcct.id,name:nm,date:dt||null,end_date:dt||null,location:'',description:''})}catch(e){console.error('createNewEv:',e)}}
-    // Save current event data before switching
-    if(curAcct)await saveAcctData(curAcct.id,{event,speakers,sessions,attendees,sTypes,tags,aC,aL,aF,announcements,documents});
-    setEventsList(p=>{const n=[...p,nev];try{localStorage.setItem('ev_list',JSON.stringify(n))}catch(e){}return n});setCurEventId(nid);setEvent({name:nm,date:dt||'',endDate:dt||'',location:'',description:''});setSpeakers([]);setSessions([]);setAttendees([]);setAnnouncements([]);setDocuments([]);setEvSwitcherOpen(false);setCreatingEv(false);setNewEvName('');setNewEvDate('')};
 
-
-  // Auto-save: whenever any data state changes, save to Supabase after a short debounce
-  const doSave=useCallback(()=>{
-    if(!curAcct||!dataReady.current)return;
-    if(saveTimer.current)clearTimeout(saveTimer.current);
-    saveTimer.current=setTimeout(async()=>{
-      await saveAcctData(curAcct.id,{event,speakers,sessions,attendees,sTypes,tags,aC,aL,aF,announcements,documents});
-      await saveAccounts(accountsList);
-      flash();
-    },400);
-  },[curAcct,event,speakers,sessions,attendees,sTypes,tags,aC,aL,aF,accountsList,announcements,documents]);
-  // Auto-trigger save when data changes (after initial load)
+  // CRITICAL: doSave sets a flag. A useEffect runs AFTER React commits the state
+  // update, reads the ACTUAL current state, and saves to Supabase.
+  const saveRequested=useRef(false);
+  const doSave=useCallback(()=>{saveRequested.current=true},[]);
   useEffect(()=>{
-    if(dataReady.current&&curAcct)doSave();
+    if(!saveRequested.current||!curAcct)return;
+    saveRequested.current=false;
+    saveAcctData(curAcct.id,{event,speakers,sessions,attendees,sTypes,tags,aC,aL,aF,announcements,documents});
+    saveAccounts(accountsList);flash();
   },[event,speakers,sessions,attendees,sTypes,tags,aC,aL,aF,announcements,documents]);
 
-  const handleLogin=async(user,acct)=>{dataReady.current=false;setCurUser(user);setCurAcct(acct);await loadAcct(acct);
-    // Load events list from Supabase
-    if(sb){try{const{data:evts}=await sb.from('events').select('*').eq('account_id',acct.id).order('created_at',{ascending:true});if(evts?.length){setEventsList(evts.map(e=>({id:e.id,name:e.name,date:e.date||'',endDate:e.end_date||'',location:e.location||'',description:e.description||''})));setCurEventId(evts[0].id)}}catch(e){}}
+  const handleLogin=(user,acct)=>{setCurUser(user);setCurAcct(acct);loadAcct(acct);
     try{localStorage.setItem('eventide_session',JSON.stringify({userId:user.id,acctId:acct.id}))}catch(e){}
-    setPage(user.role==='attendee'?'my-schedule':user.role==='speaker'?'my-schedule':'dashboard');dataReady.current=true};
-  const handleLogout=()=>{setCurUser(null);setCurAcct(null);setPage('dashboard');setSidebarOpen(false);try{localStorage.removeItem('eventide_session');localStorage.removeItem('ev_cache')}catch(e){}};
+    setPage(user.role==='attendee'?'my-schedule':user.role==='speaker'?'my-schedule':'dashboard')};
+  const handleLogout=()=>{setCurUser(null);setCurAcct(null);setPage('dashboard');setSidebarOpen(false);try{localStorage.removeItem('eventide_session')}catch(e){}};
 
   useEffect(()=>{if(curAcct)setAccountsList(p=>p.map(a=>a.id===curAcct.id?curAcct:a))},[curAcct]);
-  useEffect(()=>{try{localStorage.setItem('ev_list',JSON.stringify(eventsList))}catch(e){}},[eventsList]);
-  useEffect(()=>{try{localStorage.setItem('ev_cur',curEventId)}catch(e){}},[curEventId]);
-  useEffect(()=>{const save=()=>{try{const cache=JSON.parse(localStorage.getItem('ev_cache')||'{}');cache[curEventId]={event,speakers,sessions,attendees,announcements,documents,sTypes,tags,aC,aL,aF};localStorage.setItem('ev_cache',JSON.stringify(cache))}catch(e){}};window.addEventListener('beforeunload',save);return()=>window.removeEventListener('beforeunload',save)});
 
   if(!loaded)return <div style={{display:'flex',alignItems:'center',justifyContent:'center',height:'100vh',background:'var(--bg)'}}><style>{CSS}</style><div style={{color:'var(--t2)'}}>Loading...</div></div>;
   if(!curUser)return <><style>{CSS}</style><LoginScreen accountsList={accountsList} onLogin={handleLogin} onRegister={(reg)=>{
@@ -1437,27 +1398,9 @@ export default function App(){
     <div className="app"><nav className={`sb${sidebarOpen?' open':''}`}>
       <div className="sb-brand">Eventide</div>
       {!isAttendee&&<div style={{padding:'0 16px 14px'}}>
-        <div style={{position:'relative'}}>
-          <div onClick={()=>setEvSwitcherOpen(!evSwitcherOpen)} style={{display:'flex',alignItems:'center',gap:8,width:'100%',padding:'9px 14px',background:'var(--s2)',border:'1px solid var(--b1)',borderRadius:'var(--rs)',cursor:'pointer',transition:'all .15s',borderColor:evSwitcherOpen?'var(--acc)':'var(--b1)'}}>
-            <div style={{width:8,height:8,borderRadius:4,background:'var(--acc)',flexShrink:0}}/>
-            <div style={{flex:1,minWidth:0}}><div style={{fontSize:12,fontWeight:700,color:'var(--t1)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{eventsList.find(e=>e.id===curEventId)?.name||'Select Event'}</div></div>
-            <div style={{color:'var(--t3)',transition:'transform .2s',transform:evSwitcherOpen?'rotate(180deg)':'none'}}>{I.switchEv}</div>
-          </div>
-          {evSwitcherOpen&&<><div style={{position:'fixed',inset:0,zIndex:18}} onClick={()=>{setEvSwitcherOpen(false);setCreatingEv(false)}}/><div style={{position:'absolute',top:'100%',left:0,right:0,marginTop:4,background:'var(--s1)',border:'1px solid var(--b2)',borderRadius:'var(--rl)',boxShadow:'0 12px 32px rgba(0,0,0,.5)',zIndex:19,overflow:'hidden'}}>
-            <div style={{maxHeight:220,overflowY:'auto'}}>
-              {eventsList.map(ev=><div key={ev.id} onClick={()=>cacheAndSwitch(ev.id)} style={{padding:'10px 14px',cursor:'pointer',display:'flex',alignItems:'center',gap:10,fontSize:12,borderBottom:'1px solid var(--b1)',background:ev.id===curEventId?'rgba(0,190,153,.06)':'transparent',color:ev.id===curEventId?'var(--acc)':'var(--t2)',transition:'all .1s'}}>
-                <div style={{width:6,height:6,borderRadius:3,background:ev.id===curEventId?'var(--acc)':'var(--s3)',flexShrink:0}}/>
-                <div style={{flex:1,minWidth:0}}><div style={{fontWeight:600,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{ev.name}</div>{ev.date&&<div style={{fontSize:10,color:'var(--t3)',marginTop:1}}>{new Date(ev.date+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}</div>}</div>
-                {ev.id===curEventId&&<div style={{color:'var(--acc)',fontSize:10}}>✓</div>}
-              </div>)}
-            </div>
-            {isAdmin&&!creatingEv&&<div style={{padding:'8px 12px',borderTop:'1px solid var(--b1)'}}><button className="btn btn-p btn-sm" style={{width:'100%'}} onClick={e=>{e.stopPropagation();setCreatingEv(true)}}>{I.plus} New Event</button></div>}
-            {isAdmin&&creatingEv&&<div style={{padding:'12px',borderTop:'1px solid var(--b1)',background:'var(--s2)'}} onClick={e=>e.stopPropagation()}>
-              <input className="fi" value={newEvName} onChange={e=>setNewEvName(e.target.value)} placeholder="Event name" style={{marginBottom:6,padding:'7px 10px',fontSize:12}} autoFocus/>
-              <input className="fi" type="date" value={newEvDate} onChange={e=>setNewEvDate(e.target.value)} style={{marginBottom:8,padding:'7px 10px',fontSize:12}}/>
-              <div style={{display:'flex',gap:6}}><button className="btn btn-s btn-sm" style={{flex:1}} onClick={()=>setCreatingEv(false)}>Cancel</button><button className="btn btn-p btn-sm" style={{flex:1}} onClick={()=>{if(newEvName)createNewEv(newEvName,newEvDate)}}>Create</button></div>
-            </div>}
-          </div></>}
+        <div style={{display:'flex',alignItems:'center',gap:8,padding:'9px 14px',background:'var(--s2)',border:'1px solid var(--b1)',borderRadius:'var(--rs)'}}>
+          <div style={{width:8,height:8,borderRadius:4,background:'var(--acc)',flexShrink:0}}/>
+          <div style={{flex:1,minWidth:0}}><div style={{fontSize:12,fontWeight:700,color:'var(--t1)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{event?.name||'My Event'}</div></div>
         </div>
       </div>}
       {nav.map((n,i)=>{if(n.section!==undefined)return <div key={i} className="sb-sec"><div className="sb-sl">{n.section}</div></div>;return <div key={n.id} className="sb-sec"><div className={`ni${page===n.id?' act':''}`} onClick={()=>navClick(n.id)}>{n.icon}<span>{n.label}</span>{n.count!==undefined&&<span className="badge">{n.count}</span>}</div></div>})}
