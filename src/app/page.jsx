@@ -1318,7 +1318,7 @@ export default function App(){
               if(d.event)setEvent(d.event);if(d.speakers?.length)setSpeakers(d.speakers);
               if(d.sessions?.length)setSessions(d.sessions);if(d.attendees?.length)setAttendees(d.attendees);
               if(d.sTypes?.length)setSTypes(d.sTypes);if(d.tags?.length)setTags(d.tags);
-              if(d.aC)setAC(d.aC);if(d.aL)setAL(d.aL);if(d.aF)setAF(d.aF);
+              if(d.aC)setAC(d.aC);if(d.aL)setAL(d.aL);if(d.aF)setAF(d.aF);if(d.documents?.length)setDocuments(d.documents);if(d.announcements?.length)setAnnouncements(d.announcements);
             }
             setPage(user.role==='attendee'?'my-schedule':user.role==='speaker'?'my-schedule':'dashboard');
           } else { localStorage.removeItem('eventide_session'); }
@@ -1332,7 +1332,7 @@ export default function App(){
     if(d.event)setEvent(d.event);if(d.speakers?.length)setSpeakers(d.speakers);
     if(d.sessions?.length)setSessions(d.sessions);if(d.attendees?.length)setAttendees(d.attendees);
     if(d.sTypes?.length)setSTypes(d.sTypes);if(d.tags?.length)setTags(d.tags);
-    if(d.aC)setAC(d.aC);if(d.aL)setAL(d.aL);if(d.aF)setAF(d.aF);
+    if(d.aC)setAC(d.aC);if(d.aL)setAL(d.aL);if(d.aF)setAF(d.aF);if(d.documents?.length)setDocuments(d.documents);if(d.announcements?.length)setAnnouncements(d.announcements);
     if(d.documents?.length)setDocuments(d.documents);if(d.announcements?.length)setAnnouncements(d.announcements);
   }},[]);
 
