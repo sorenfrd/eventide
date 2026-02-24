@@ -355,7 +355,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--t1);-webkit-font-s
 .cdot{width:28px;height:28px;border-radius:50%;cursor:pointer;transition:all .15s;border:2px solid transparent}.cdot:hover{transform:scale(1.15)}.cdot.sel{border-color:#fff;box-shadow:0 0 0 2px var(--bg)}
 .tl-time{font-size:12px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;display:flex;align-items:center;gap:8px}.tl-time::after{content:'';flex:1;height:1px;background:var(--b1)}
 .toggle{width:40px;height:22px;border-radius:11px;background:var(--s3);cursor:pointer;position:relative;transition:background .2s;flex-shrink:0}.toggle.on{background:var(--acc)}.toggle::after{content:'';position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .2s}.toggle.on::after{transform:translateX(18px)}
-.af{border:1px solid var(--b1);border-radius:var(--rl);overflow:hidden;overflow-x:auto;background:var(--s2)}.af iframe{border:none;width:100%;min-width:300px;min-height:600px}
+.af{border:1px solid var(--b1);border-radius:var(--rl);overflow:hidden;overflow-x:auto;background:var(--s2);height:calc(100vh - 160px)}.af iframe{border:none;width:100%;min-width:300px;height:100%}
 .save-toast{position:fixed;bottom:20px;right:20px;background:var(--ok);color:#fff;padding:10px 20px;border-radius:var(--rs);font-size:13px;font-weight:600;z-index:200;animation:slideUp .3s;box-shadow:0 4px 16px rgba(0,0,0,.3)}
 .role-badge{font-size:9px;font-weight:700;padding:2px 6px;border-radius:4px;text-transform:uppercase;letter-spacing:.5px}
 .mobile-header{display:none;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--s1);border-bottom:1px solid var(--b1);position:sticky;top:0;z-index:50}
@@ -870,7 +870,7 @@ function AgendaPage({sessions,speakers,event,sTypes,tags,aC,setAC,aL,setAL,aF,se
       <div>
         <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:12,flexWrap:'wrap',gap:8}}><div className="tabs"><div className={`tab${tab==='preview'?' act':''}`} onClick={()=>setTab('preview')}>{I.eye} Preview</div><div className={`tab${tab==='embed'?' act':''}`} onClick={()=>setTab('embed')}>{I.code} Embed</div></div></div>
 
-        {tab==='preview'&&<div className="af"><iframe srcDoc={html} title="Preview" style={{minHeight:700,background:aC.bg}}/></div>}
+        {tab==='preview'&&<div className="af"><iframe srcDoc={html} title="Preview" style={{background:aC.bg}}/></div>}
 
         {tab==='embed'&&<div>
           {/* ── Live Embed (iframe URL) ── */}
