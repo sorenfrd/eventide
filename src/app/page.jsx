@@ -1303,14 +1303,18 @@ export default function App(){
   // Switch to a different event
   const switchEvent=useCallback(async(evId)=>{
     if(!curAcct||evId===curEventId)return;
-    // Save current event data first
-    await saveAcctData(curAcct.id,curEventId,{event,speakers,sessions,attendees,sTypes,tags,aC,aL,aF,announcements,documents});
+    setSaving(true);
+    // Save current event data using ref (always fresh)
+    await saveAcctData(curAcct.id,curEventId,dataRef.current);
+    // Clear state immediately for snappy feel
+    setSpeakers([]);setSessions([]);setAttendees([]);setDocuments([]);setAnnouncements([]);
     // Switch
     setCurEventId(evId);
     localStorage.setItem('eventide_curEventId',evId);
     // Load new event data
-    loadAcct(curAcct,evId);
-  },[curAcct,curEventId,event,speakers,sessions,attendees,sTypes,tags,aC,aL,aF,announcements,documents]);
+    await loadAcct(curAcct,evId);
+    setSaving(false);
+  },[curAcct,curEventId]);
 
   // Create a new event
   const createEvent=useCallback(async(name,date)=>{
@@ -1322,7 +1326,7 @@ export default function App(){
       await sb.from('events').insert({id:newEvId,account_id:curAcct.id,name,date:date||null,end_date:date||null,location:'',description:''});
     }
     // Save current event before switching
-    await saveAcctData(curAcct.id,curEventId,{event,speakers,sessions,attendees,sTypes,tags,aC,aL,aF,announcements,documents});
+    await saveAcctData(curAcct.id,curEventId,dataRef.current);
     // Update events list
     const { data: evList } = sb ? await sb.from('events').select('*').eq('account_id',curAcct.id).order('date',{ascending:true}) : {data:null};
     setEventsList(evList||[]);
@@ -1334,7 +1338,7 @@ export default function App(){
     setDocuments([]);setAnnouncements([]);
     setNewEvName('');setNewEvDate('');setCreatingEv(false);setEvSwitcherOpen(false);
     flash();
-  },[curAcct,curEventId,event,speakers,sessions,attendees,sTypes,tags,aC,aL,aF,announcements,documents]);
+  },[curAcct,curEventId]);
 
   const refreshEvents=useCallback(async()=>{
     if(!curAcct||!sb)return;
@@ -1402,16 +1406,22 @@ export default function App(){
   const doSaveAccts=useCallback(()=>{saveAccounts(accountsList);flash()},[accountsList]);
   const flash=()=>{setToast('Saved!');setTimeout(()=>setToast(''),1500)};
 
-  // CRITICAL: doSave sets a flag. A useEffect runs AFTER React commits the state
-  // update, reads the ACTUAL current state, and saves to Supabase.
-  const saveRequested=useRef(false);
-  const doSave=useCallback(()=>{saveRequested.current=true},[]);
+  // Save uses state counter (triggers re-render + effect) + dataRef (always has latest)
+  const dataRef=useRef({event,speakers,sessions,attendees,sTypes,tags,aC,aL,aF,announcements,documents});
+  useEffect(()=>{dataRef.current={event,speakers,sessions,attendees,sTypes,tags,aC,aL,aF,announcements,documents}});
+  const[saveCount,setSaveCount]=useState(0);
+  const[saving,setSaving]=useState(false);
+  const doSave=useCallback(()=>{setSaveCount(c=>c+1)},[]);
   useEffect(()=>{
-    if(!saveRequested.current||!curAcct)return;
-    saveRequested.current=false;
-    saveAcctData(curAcct.id,curEventId,{event,speakers,sessions,attendees,sTypes,tags,aC,aL,aF,announcements,documents});
-    saveAccounts(accountsList);flash();
-  },[event,speakers,sessions,attendees,sTypes,tags,aC,aL,aF,announcements,documents]);
+    if(saveCount===0||!curAcct||!curEventId)return;
+    const d=dataRef.current;
+    setSaving(true);
+    saveAcctData(curAcct.id,curEventId,d).then(()=>{
+      saveAccounts(accountsList);
+      setSaving(false);
+      flash();
+    }).catch(()=>setSaving(false));
+  },[saveCount]);
 
   const handleLogin=async(user,acct)=>{setCurUser(user);setCurAcct(acct);
     // Load events for this account
@@ -1459,7 +1469,7 @@ export default function App(){
 
   const navClick=(id)=>{setPage(id);setSidebarOpen(false)};
 
-  return <><style>{CSS}</style>{toast&&<div className="save-toast">{I.check} {toast}</div>}
+  return <><style>{CSS}</style>{saving&&<div className="save-toast" style={{background:'var(--s2)',border:'1px solid var(--b2)'}}>⏳ Saving...</div>}{toast&&<div className="save-toast">{I.check} {toast}</div>}
     <div className="mobile-header">
       <button className="btn btn-g" onClick={()=>setSidebarOpen(true)}>{I.menu}</button>
       <span style={{fontFamily:'var(--fontD)',fontWeight:700,fontSize:16,background:'linear-gradient(135deg,var(--acc),#00E5B8)',WebkitBackgroundClip:'text',WebkitTextFillColor:'transparent'}}>Eventide</span>
