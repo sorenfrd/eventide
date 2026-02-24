@@ -63,30 +63,30 @@ const loadAccounts = async () => {
   } catch (e) { console.error('loadAccounts error:', e); return null; }
 };
 
-const saveAcctData = async (acctId, d) => {
-  if (!sb) return;
+const saveAcctData = async (acctId, eventId, d) => {
+  if (!sb || !eventId) return;
   try {
     // Save event
     if (d.event) {
       const evRow = { account_id: acctId, name: d.event.name || '', date: d.event.date || null, end_date: d.event.endDate || null, location: d.event.location || '', description: d.event.description || '' };
-      const { data: existEv } = await sb.from('events').select('id').eq('account_id', acctId).limit(1).single();
-      if (existEv) await sb.from('events').update(evRow).eq('id', existEv.id);
-      else await sb.from('events').insert({ ...evRow, id: 'ev-' + acctId });
+      const { data: existEv } = await sb.from('events').select('id').eq('id', eventId).single();
+      if (existEv) await sb.from('events').update(evRow).eq('id', eventId);
+      else await sb.from('events').insert({ ...evRow, id: eventId });
     }
-    // Save speakers - delete all and re-insert (simple sync)
-    await sb.from('speakers').delete().eq('account_id', acctId);
+    // Save speakers - scoped to event_id
+    await sb.from('speakers').delete().eq('event_id', eventId);
     if (d.speakers?.length) {
       await sb.from('speakers').insert(d.speakers.map(s => ({
-        id: s.id, account_id: acctId, name: s.name, title: s.title || '', org: s.org || '',
+        id: s.id, account_id: acctId, event_id: eventId, name: s.name, title: s.title || '', org: s.org || '',
         email: s.email || '', bio: s.bio || '', photo: s.photo, color: s.color || '#00BE99',
         social: s.social || {}
       })));
     }
     // Save sessions
-    await sb.from('sessions').delete().eq('account_id', acctId);
+    await sb.from('sessions').delete().eq('event_id', eventId);
     if (d.sessions?.length) {
       await sb.from('sessions').insert(d.sessions.map(s => ({
-        id: s.id, account_id: acctId, title: s.title, description: s.description || '',
+        id: s.id, account_id: acctId, event_id: eventId, title: s.title, description: s.description || '',
         track: s.track || '', start_time: s.startTime || null, end_time: s.endTime || null,
         date: s.date || null, type: s.type || 'talk', room: s.room || '',
         breakout_num: s.breakoutNum || 0, capacity: s.capacity || 0,
@@ -94,14 +94,15 @@ const saveAcctData = async (acctId, d) => {
       })));
     }
     // Save attendees
-    await sb.from('attendees').delete().eq('account_id', acctId);
+    await sb.from('attendees').delete().eq('event_id', eventId);
     if (d.attendees?.length) {
       await sb.from('attendees').insert(d.attendees.map(a => ({
-        id: a.id, account_id: acctId, name: a.name, email: a.email || '',
+        id: a.id, account_id: acctId, event_id: eventId, name: a.name, email: a.email || '',
         phone: a.phone || '', ticket: a.ticket || 'General', checked_in: a.checkedIn || false
       })));
-      // Save signups
-      await sb.from('session_signups').delete().neq('id', '00000000-0000-0000-0000-000000000000'); // clear existing for this acct's attendees
+      // Save signups for this event's attendees
+      const attIds = d.attendees.map(a => a.id);
+      if (attIds.length) await sb.from('session_signups').delete().in('attendee_id', attIds);
       const signupRows = [];
       for (const a of d.attendees) {
         for (const sid of (a.signups || [])) {
@@ -111,57 +112,57 @@ const saveAcctData = async (acctId, d) => {
       if (signupRows.length) await sb.from('session_signups').insert(signupRows);
     }
     // Save session types
-    await sb.from('session_types').delete().eq('account_id', acctId);
+    await sb.from('session_types').delete().eq('event_id', eventId);
     if (d.sTypes?.length) {
       await sb.from('session_types').insert(d.sTypes.map(t => ({
-        id: t.id || ('st-' + uid()), account_id: acctId, value: t.value, label: t.label, color: t.color || '#00BE99'
+        id: t.id || ('st-' + uid()), account_id: acctId, event_id: eventId, value: t.value, label: t.label, color: t.color || '#00BE99'
       })));
     }
     // Save tags
-    await sb.from('tags').delete().eq('account_id', acctId);
+    await sb.from('tags').delete().eq('event_id', eventId);
     if (d.tags?.length) {
       await sb.from('tags').insert(d.tags.map(t => ({
-        id: t.id, account_id: acctId, label: t.label, color: t.color || '#00BE99'
+        id: t.id, account_id: acctId, event_id: eventId, label: t.label, color: t.color || '#00BE99'
       })));
     }
     // Save agenda settings
-    const agRow = { account_id: acctId, colors: d.aC || {}, layout: d.aL || {}, features: d.aF || {} };
-    const { data: existAg } = await sb.from('agenda_settings').select('id').eq('account_id', acctId).limit(1).single();
+    const agRow = { account_id: acctId, event_id: eventId, colors: d.aC || {}, layout: d.aL || {}, features: d.aF || {} };
+    const { data: existAg } = await sb.from('agenda_settings').select('id').eq('event_id', eventId).limit(1).single();
     if (existAg) await sb.from('agenda_settings').update(agRow).eq('id', existAg.id);
     else await sb.from('agenda_settings').insert(agRow);
     // Save documents
-    await sb.from('documents').delete().eq('account_id', acctId);
+    await sb.from('documents').delete().eq('event_id', eventId);
     if (d.documents?.length) {
       await sb.from('documents').insert(d.documents.map(doc => ({
-        id: doc.id, account_id: acctId, name: doc.name || '', url: doc.url || '',
+        id: doc.id, account_id: acctId, event_id: eventId, name: doc.name || '', url: doc.url || '',
         type: doc.type || 'link', session_id: doc.sessionId || null, uploaded_by: doc.uploadedBy || ''
       })));
     }
     // Save announcements
-    await sb.from('announcements').delete().eq('account_id', acctId);
+    await sb.from('announcements').delete().eq('event_id', eventId);
     if (d.announcements?.length) {
       await sb.from('announcements').insert(d.announcements.map(a => ({
-        id: a.id, account_id: acctId, title: a.title || '', body: a.body || '',
+        id: a.id, account_id: acctId, event_id: eventId, title: a.title || '', body: a.body || '',
         author: a.author || '', pinned: a.pinned || false
       })));
     }
   } catch (e) { console.error('saveAcctData error:', e); }
 };
 
-const loadAcctData = async (acctId) => {
-  if (!sb) return null;
+const loadAcctData = async (acctId, eventId) => {
+  if (!sb || !eventId) return null;
   try {
     // Load event
-    const { data: evData } = await sb.from('events').select('*').eq('account_id', acctId).limit(1).single();
+    const { data: evData } = await sb.from('events').select('*').eq('id', eventId).single();
     const event = evData ? { name: evData.name, date: evData.date || '', endDate: evData.end_date || '', location: evData.location || '', description: evData.description || '' } : null;
     // Load speakers
-    const { data: spData } = await sb.from('speakers').select('*').eq('account_id', acctId);
+    const { data: spData } = await sb.from('speakers').select('*').eq('event_id', eventId);
     const speakers = (spData || []).map(s => ({
       id: s.id, name: s.name, title: s.title, org: s.org, email: s.email,
       bio: s.bio, photo: s.photo, color: s.color, social: s.social || {}
     }));
     // Load sessions
-    const { data: ssData } = await sb.from('sessions').select('*').eq('account_id', acctId);
+    const { data: ssData } = await sb.from('sessions').select('*').eq('event_id', eventId);
     const sessions = (ssData || []).map(s => ({
       id: s.id, title: s.title, description: s.description, track: s.track,
       startTime: s.start_time?.slice(0, 5) || '', endTime: s.end_time?.slice(0, 5) || '',
@@ -170,29 +171,29 @@ const loadAcctData = async (acctId) => {
       speakers: s.speaker_ids || [], tags: s.tag_ids || [], signups: []
     }));
     // Load attendees + signups
-    const { data: atData } = await sb.from('attendees').select('*').eq('account_id', acctId);
+    const { data: atData } = await sb.from('attendees').select('*').eq('event_id', eventId);
     const { data: suData } = await sb.from('session_signups').select('*');
     const attendees = (atData || []).map(a => {
       const sups = (suData || []).filter(s => s.attendee_id === a.id).map(s => s.session_id);
       return { id: a.id, name: a.name, email: a.email, phone: a.phone || '', ticket: a.ticket, checkedIn: a.checked_in || false, signups: sups };
     });
     // Load session types
-    const { data: stData } = await sb.from('session_types').select('*').eq('account_id', acctId);
+    const { data: stData } = await sb.from('session_types').select('*').eq('event_id', eventId);
     const sTypes = (stData || []).map(t => ({ id: t.id, value: t.value, label: t.label, color: t.color }));
     // Load tags
-    const { data: tgData } = await sb.from('tags').select('*').eq('account_id', acctId);
+    const { data: tgData } = await sb.from('tags').select('*').eq('event_id', eventId);
     const tags = (tgData || []).map(t => ({ id: t.id, label: t.label, color: t.color }));
     // Load agenda settings
-    const { data: agData } = await sb.from('agenda_settings').select('*').eq('account_id', acctId).limit(1).single();
+    const { data: agData } = await sb.from('agenda_settings').select('*').eq('event_id', eventId).limit(1).single();
     const aC = agData?.colors ? { ...DEFAULT_COLORS, ...agData.colors } : null;
     const aL = agData?.layout ? { ...DEFAULT_LAYOUT, ...agData.layout } : null;
     const aF = agData?.features ? { ...DEFAULT_FEATURES, ...agData.features } : null;
 
     // Load documents
-    const { data: docData } = await sb.from('documents').select('*').eq('account_id', acctId);
+    const { data: docData } = await sb.from('documents').select('*').eq('event_id', eventId);
     const documents = (docData || []).map(d => ({ id: d.id, name: d.name, url: d.url || '', type: d.type || 'link', sessionId: d.session_id || null, uploadedBy: d.uploaded_by || '', createdAt: d.created_at }));
     // Load announcements
-    const { data: annData } = await sb.from('announcements').select('*').eq('account_id', acctId).order('created_at', { ascending: false });
+    const { data: annData } = await sb.from('announcements').select('*').eq('event_id', eventId).order('created_at', { ascending: false });
     const announcements = (annData || []).map(a => ({ id: a.id, title: a.title, body: a.body || '', author: a.author || '', pinned: a.pinned || false, createdAt: a.created_at }));
 
     // Only return data object if we actually found something
@@ -1299,6 +1300,48 @@ export default function App(){
   const[curEventId,setCurEventId]=useState('');
   const[evSwitcherOpen,setEvSwitcherOpen]=useState(false);const[newEvName,setNewEvName]=useState('');const[newEvDate,setNewEvDate]=useState('');const[creatingEv,setCreatingEv]=useState(false);
 
+  // Switch to a different event
+  const switchEvent=useCallback(async(evId)=>{
+    if(!curAcct||evId===curEventId)return;
+    // Save current event data first
+    await saveAcctData(curAcct.id,curEventId,{event,speakers,sessions,attendees,sTypes,tags,aC,aL,aF,announcements,documents});
+    // Switch
+    setCurEventId(evId);
+    localStorage.setItem('eventide_curEventId',evId);
+    // Load new event data
+    loadAcct(curAcct,evId);
+  },[curAcct,curEventId,event,speakers,sessions,attendees,sTypes,tags,aC,aL,aF,announcements,documents]);
+
+  // Create a new event
+  const createEvent=useCallback(async(name,date)=>{
+    if(!curAcct||!name)return;
+    setCreatingEv(true);
+    const newEvId='ev-'+uid();
+    // Insert event row in Supabase
+    if(sb){
+      await sb.from('events').insert({id:newEvId,account_id:curAcct.id,name,date:date||null,end_date:date||null,location:'',description:''});
+    }
+    // Save current event before switching
+    await saveAcctData(curAcct.id,curEventId,{event,speakers,sessions,attendees,sTypes,tags,aC,aL,aF,announcements,documents});
+    // Update events list
+    const { data: evList } = sb ? await sb.from('events').select('*').eq('account_id',curAcct.id).order('date',{ascending:true}) : {data:null};
+    setEventsList(evList||[]);
+    // Switch to new event
+    setCurEventId(newEvId);
+    localStorage.setItem('eventide_curEventId',newEvId);
+    setEvent({name,date:date||'',endDate:date||'',location:'',description:''});
+    setSpeakers([]);setSessions([]);setAttendees([]);setSTypes(STYPES);setTags([]);
+    setDocuments([]);setAnnouncements([]);
+    setNewEvName('');setNewEvDate('');setCreatingEv(false);setEvSwitcherOpen(false);
+    flash();
+  },[curAcct,curEventId,event,speakers,sessions,attendees,sTypes,tags,aC,aL,aF,announcements,documents]);
+
+  const refreshEvents=useCallback(async()=>{
+    if(!curAcct||!sb)return;
+    const{data}=await sb.from('events').select('*').eq('account_id',curAcct.id).order('date',{ascending:true});
+    if(data)setEventsList(data);
+  },[curAcct]);
+
   useEffect(()=>{(async()=>{
     const al=await loadAccounts();
     const accts=al||SEED_ACCOUNTS_LIST;
@@ -1313,12 +1356,23 @@ export default function App(){
           const user=acct.users.find(u=>u.id===userId);
           if(user){
             setCurUser(user);setCurAcct(acct);
-            const d=await loadAcctData(acct.id);
-            if(d){
-              if(d.event)setEvent(d.event);if(d.speakers?.length)setSpeakers(d.speakers);
-              if(d.sessions?.length)setSessions(d.sessions);if(d.attendees?.length)setAttendees(d.attendees);
-              if(d.sTypes?.length)setSTypes(d.sTypes);if(d.tags?.length)setTags(d.tags);
-              if(d.aC)setAC(d.aC);if(d.aL)setAL(d.aL);if(d.aF)setAF(d.aF);if(d.documents?.length)setDocuments(d.documents);if(d.announcements?.length)setAnnouncements(d.announcements);
+            // Load events list for this account
+            const { data: evList } = sb ? await sb.from('events').select('*').eq('account_id', acct.id).order('date', { ascending: true }) : { data: null };
+            const evts = evList || [];
+            setEventsList(evts);
+            // Restore last event or pick first
+            const savedEvId = localStorage.getItem('eventide_curEventId');
+            const evId = (savedEvId && evts.find(e=>e.id===savedEvId)) ? savedEvId : evts[0]?.id;
+            if (evId) {
+              setCurEventId(evId);
+              const d = await loadAcctData(acct.id, evId);
+              if(d){
+                if(d.event)setEvent(d.event);if(d.speakers?.length)setSpeakers(d.speakers);
+                if(d.sessions?.length)setSessions(d.sessions);if(d.attendees?.length)setAttendees(d.attendees);
+                if(d.sTypes?.length)setSTypes(d.sTypes);if(d.tags?.length)setTags(d.tags);
+                if(d.aC)setAC(d.aC);if(d.aL)setAL(d.aL);if(d.aF)setAF(d.aF);
+                if(d.documents?.length)setDocuments(d.documents);if(d.announcements?.length)setAnnouncements(d.announcements);
+              }
             }
             setPage(user.role==='attendee'?'my-schedule':user.role==='speaker'?'my-schedule':'dashboard');
           } else { localStorage.removeItem('eventide_session'); }
@@ -1328,13 +1382,22 @@ export default function App(){
     setLoaded(true);
   })()},[]);
 
-  const loadAcct=useCallback(async(acct)=>{const d=await loadAcctData(acct.id);if(d){
-    if(d.event)setEvent(d.event);if(d.speakers?.length)setSpeakers(d.speakers);
-    if(d.sessions?.length)setSessions(d.sessions);if(d.attendees?.length)setAttendees(d.attendees);
-    if(d.sTypes?.length)setSTypes(d.sTypes);if(d.tags?.length)setTags(d.tags);
-    if(d.aC)setAC(d.aC);if(d.aL)setAL(d.aL);if(d.aF)setAF(d.aF);if(d.documents?.length)setDocuments(d.documents);if(d.announcements?.length)setAnnouncements(d.announcements);
-    if(d.documents?.length)setDocuments(d.documents);if(d.announcements?.length)setAnnouncements(d.announcements);
-  }},[]);
+  const loadAcct=useCallback(async(acct,evId)=>{
+    const effectiveEvId = evId || curEventId;
+    if (!effectiveEvId) return;
+    const d=await loadAcctData(acct.id, effectiveEvId);if(d){
+    if(d.event)setEvent(d.event); else setEvent({name:'',date:'',endDate:'',location:'',description:''});
+    setSpeakers(d.speakers||[]);setSessions(d.sessions||[]);setAttendees(d.attendees||[]);
+    if(d.sTypes?.length)setSTypes(d.sTypes); else setSTypes(STYPES);
+    if(d.tags?.length)setTags(d.tags); else setTags([]);
+    if(d.aC)setAC(d.aC);if(d.aL)setAL(d.aL);if(d.aF)setAF(d.aF);
+    setDocuments(d.documents||[]);setAnnouncements(d.announcements||[]);
+  } else {
+    // New/empty event — reset all state
+    setEvent({name:'',date:'',endDate:'',location:'',description:''});
+    setSpeakers([]);setSessions([]);setAttendees([]);setSTypes(STYPES);setTags([]);
+    setDocuments([]);setAnnouncements([]);
+  }},[curEventId]);
 
   const doSaveAccts=useCallback(()=>{saveAccounts(accountsList);flash()},[accountsList]);
   const flash=()=>{setToast('Saved!');setTimeout(()=>setToast(''),1500)};
@@ -1346,11 +1409,19 @@ export default function App(){
   useEffect(()=>{
     if(!saveRequested.current||!curAcct)return;
     saveRequested.current=false;
-    saveAcctData(curAcct.id,{event,speakers,sessions,attendees,sTypes,tags,aC,aL,aF,announcements,documents});
+    saveAcctData(curAcct.id,curEventId,{event,speakers,sessions,attendees,sTypes,tags,aC,aL,aF,announcements,documents});
     saveAccounts(accountsList);flash();
   },[event,speakers,sessions,attendees,sTypes,tags,aC,aL,aF,announcements,documents]);
 
-  const handleLogin=(user,acct)=>{setCurUser(user);setCurAcct(acct);loadAcct(acct);
+  const handleLogin=async(user,acct)=>{setCurUser(user);setCurAcct(acct);
+    // Load events for this account
+    const { data: evList } = sb ? await sb.from('events').select('*').eq('account_id', acct.id).order('date', { ascending: true }) : { data: null };
+    const evts = evList || [];
+    setEventsList(evts);
+    const evId = evts[0]?.id || ('ev-'+acct.id);
+    setCurEventId(evId);
+    localStorage.setItem('eventide_curEventId', evId);
+    loadAcct(acct, evId);
     try{localStorage.setItem('eventide_session',JSON.stringify({userId:user.id,acctId:acct.id}))}catch(e){}
     setPage(user.role==='attendee'?'my-schedule':user.role==='speaker'?'my-schedule':'dashboard')};
   const handleLogout=()=>{setCurUser(null);setCurAcct(null);setPage('dashboard');setSidebarOpen(false);try{localStorage.removeItem('eventide_session')}catch(e){}};
@@ -1367,7 +1438,7 @@ export default function App(){
     saveAccounts(accountsList.map(a=>a.id===targetAcct.id?updAcct:a));
     setAttendees(p=>[...p,newAtt]);
     setCurUser(newUser);setCurAcct(updAcct);loadAcct(updAcct);setPage('my-schedule');
-    saveAcctData(updAcct.id,{event,speakers,sessions,attendees:[...attendees,newAtt],sTypes,tags,aC,aL,aF,announcements,documents});
+    saveAcctData(updAcct.id,curEventId,{event,speakers,sessions,attendees:[...attendees,newAtt],sTypes,tags,aC,aL,aF,announcements,documents});
   }}/></>;
 
   const isOwner=curUser.role==='owner';const isAdmin=curUser.role==='admin'||isOwner;const isAttendee=curUser.role==='attendee';const isSpeaker=curUser.role==='speaker';
@@ -1397,11 +1468,24 @@ export default function App(){
     <div className={`sb-overlay${sidebarOpen?' open':''}`} onClick={()=>setSidebarOpen(false)}/>
     <div className="app"><nav className={`sb${sidebarOpen?' open':''}`}>
       <div className="sb-brand">Eventide</div>
-      {!isAttendee&&<div style={{padding:'0 16px 14px'}}>
-        <div style={{display:'flex',alignItems:'center',gap:8,padding:'9px 14px',background:'var(--s2)',border:'1px solid var(--b1)',borderRadius:'var(--rs)'}}>
+      {!isAttendee&&<div style={{padding:'0 10px 10px',position:'relative'}}>
+        <div onClick={()=>setEvSwitcherOpen(!evSwitcherOpen)} style={{display:'flex',alignItems:'center',gap:8,padding:'9px 14px',background:'var(--s2)',border:'1px solid var(--b1)',borderRadius:'var(--rs)',cursor:'pointer',transition:'all .15s'}}>
           <div style={{width:8,height:8,borderRadius:4,background:'var(--acc)',flexShrink:0}}/>
           <div style={{flex:1,minWidth:0}}><div style={{fontSize:12,fontWeight:700,color:'var(--t1)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{event?.name||'My Event'}</div></div>
+          <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2.5 4L5 6.5L7.5 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg>
         </div>
+        {evSwitcherOpen&&<div style={{position:'absolute',left:10,right:10,top:'100%',background:'var(--s1)',border:'1px solid var(--b2)',borderRadius:'var(--rl)',padding:6,zIndex:50,boxShadow:'0 12px 40px rgba(0,0,0,.5)',maxHeight:260,overflowY:'auto'}}>
+          {eventsList.map(ev=><div key={ev.id} onClick={()=>{switchEvent(ev.id);setEvSwitcherOpen(false)}} style={{display:'flex',alignItems:'center',gap:8,padding:'7px 10px',borderRadius:'var(--rs)',cursor:'pointer',background:curEventId===ev.id?'rgba(0,190,153,.08)':'transparent',marginBottom:2}}>
+            <div style={{width:6,height:6,borderRadius:3,background:curEventId===ev.id?'var(--acc)':'var(--t3)',flexShrink:0}}/>
+            <div style={{flex:1,minWidth:0}}><div style={{fontSize:11,fontWeight:curEventId===ev.id?700:500,color:curEventId===ev.id?'var(--t1)':'var(--t2)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{ev.name}</div></div>
+            {curEventId===ev.id&&<span style={{fontSize:9,color:'var(--acc)'}}>✓</span>}
+          </div>)}
+          <div style={{borderTop:'1px solid var(--b1)',marginTop:4,paddingTop:6}}>
+            <input value={newEvName} onChange={e=>setNewEvName(e.target.value)} placeholder="New event name..." style={{width:'100%',background:'var(--s2)',border:'1px solid var(--b1)',borderRadius:'var(--rs)',padding:'6px 10px',color:'var(--t1)',fontSize:11,outline:'none',marginBottom:4}}/>
+            <input type="date" value={newEvDate} onChange={e=>setNewEvDate(e.target.value)} style={{width:'100%',background:'var(--s2)',border:'1px solid var(--b1)',borderRadius:'var(--rs)',padding:'5px 10px',color:'var(--t1)',fontSize:10,outline:'none',marginBottom:4}}/>
+            <button className="btn btn-p btn-sm" style={{width:'100%'}} disabled={!newEvName||creatingEv} onClick={()=>createEvent(newEvName,newEvDate)}>{creatingEv?'Creating...':'+ Create Event'}</button>
+          </div>
+        </div>}
       </div>}
       {nav.map((n,i)=>{if(n.section!==undefined)return <div key={i} className="sb-sec"><div className="sb-sl">{n.section}</div></div>;return <div key={n.id} className="sb-sec"><div className={`ni${page===n.id?' act':''}`} onClick={()=>navClick(n.id)}>{n.icon}<span>{n.label}</span>{n.count!==undefined&&<span className="badge">{n.count}</span>}</div></div>})}
       <div className="sb-footer">
