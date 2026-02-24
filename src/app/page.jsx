@@ -668,7 +668,7 @@ ${features.showFooter?`<div style="text-align:center;padding:${hGap} 0;font-size
 // ═══ PAGES ═══
 function DashboardPage({speakers,sessions,attendees,sTypes,event,announcements,ticketTypes}){
   const ck=attendees.filter(a=>a.checkedIn).length;
-  const tracks=[...new Set(sessions.map(s=>s.track))];
+  const trackList=[...new Set(sessions.map(s=>s.track).filter(Boolean))];
   const totalSignups=attendees.reduce((s,a)=>s+(a.signups||[]).length,0);
   const ticketCounts=(ticketTypes||[]).map(t=>({label:t.label,color:t.color,count:attendees.filter(a=>a.ticket===t.label).length}));
   const topSessions=[...sessions].map(s=>({...s,regCount:attendees.filter(a=>(a.signups||[]).includes(s.id)).length})).sort((a,b)=>b.regCount-a.regCount).slice(0,5);
@@ -680,7 +680,7 @@ function DashboardPage({speakers,sessions,attendees,sTypes,event,announcements,t
 
     {/* KPI Cards */}
     <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:12,marginBottom:24}}>
-      <div className="sc" style={{borderTop:'2px solid var(--acc)',background:'var(--s1)'}}><div className="sl">Sessions</div><div className="sv" style={{color:'var(--acc)'}}>{sessions.length}</div><div className="ss2">{tracks.length} track{tracks.length!==1?'s':''}</div></div>
+      <div className="sc" style={{borderTop:'2px solid var(--acc)',background:'var(--s1)'}}><div className="sl">Sessions</div><div className="sv" style={{color:'var(--acc)'}}>{sessions.length}</div><div className="ss2">{trackList.length} track{trackList.length!==1?'s':''}</div></div>
       <div className="sc" style={{borderTop:'2px solid var(--acc2)',background:'var(--s1)'}}><div className="sl">Speakers</div><div className="sv" style={{color:'var(--acc2)'}}>{speakers.length}</div></div>
       <div className="sc" style={{borderTop:'2px solid var(--acc3)',background:'var(--s1)'}}><div className="sl">Attendees</div><div className="sv" style={{color:'var(--acc3)'}}>{attendees.length}</div><div className="ss2">{ck} checked in</div></div>
       <div className="sc" style={{borderTop:'2px solid var(--ok)',background:'var(--s1)'}}><div className="sl">Check-in</div><div className="sv" style={{color:'var(--ok)'}}>{attendees.length?Math.round(ck/attendees.length*100):0}%</div></div>
@@ -760,14 +760,14 @@ function SessionsPage({sessions,speakers,setSessions,sTypes,tags,tracks,doSave,d
   const save=s=>{setSessions(p=>p.find(x=>x.id===s.id)?p.map(x=>x.id===s.id?s:x):[...p,s]);setModal(null);doSave()};
   const del=id=>{setSessions(p=>p.filter(x=>x.id!==id));doSave()};
   const dup=s=>{const ns={...s,id:`ss-${uid()}`,title:s.title+' (Copy)',signups:[]};setSessions(p=>[...p,ns]);doSave()};
-  const tracks=['all',...new Set(sessions.map(s=>s.track))];
+  const trackFilters=['all',...new Set(sessions.map(s=>s.track).filter(Boolean))];
   let fil=sessions.filter(s=>s.title.toLowerCase().includes(search.toLowerCase()));
   if(fT!=='all')fil=fil.filter(s=>s.track===fT);if(fTy!=='all')fil=fil.filter(s=>s.type===fTy);
   const sorted=[...fil].sort((a,b)=>a.date===b.date?a.startTime.localeCompare(b.startTime):a.date.localeCompare(b.date));
   const dates=[...new Set(sorted.map(s=>s.date))];
   return <div><div className="ph"><div><div className="pt">Sessions</div><div className="ps">{sessions.length} session{sessions.length!==1?'s':''}</div></div><div style={{display:'flex',gap:10,alignItems:'center'}}><div className="sbar">{I.search}<input placeholder="Search sessions..." value={search} onChange={e=>setSearch(e.target.value)}/></div><button className="btn btn-p" onClick={()=>setModal(true)}>{I.plus} New</button></div></div>
     <div style={{display:'flex',gap:4,marginBottom:16,flexWrap:'wrap',alignItems:'center'}}>
-      {tracks.map(t=><button key={t} className={`btn btn-sm ${fT===t?'btn-p':'btn-s'}`} onClick={()=>setFT(t)} style={{fontSize:11}}>{t==='all'?'All Tracks':t}</button>)}
+      {trackFilters.map(t=><button key={t} className={`btn btn-sm ${fT===t?'btn-p':'btn-s'}`} onClick={()=>setFT(t)} style={{fontSize:11}}>{t==='all'?'All Tracks':t}</button>)}
       <div style={{width:1,height:16,background:'var(--b1)',margin:'0 4px'}}/>
       {['all',...sTypes.map(t=>t.value)].map(t=>{const st=sTypes.find(x=>x.value===t);return <button key={t} className={`btn btn-sm ${fTy===t?'btn-p':'btn-s'}`} onClick={()=>setFTy(t)} style={{fontSize:11}}>{t==='all'?'All Types':st?.label||t}</button>})}
     </div>
@@ -1063,7 +1063,7 @@ function AttendeeBrowsePage({sessions,speakers,sTypes,tags,curUser,attendees,set
   const[search,setSearch]=useState('');const[fT,setFT]=useState('all');
   const myAtt=attendees.find(a=>a.email===curUser.email);
   const mySignups=myAtt?.signups||[];
-  const tracks=['all',...new Set(sessions.map(s=>s.track))];
+  const trackFilters=['all',...new Set(sessions.map(s=>s.track).filter(Boolean))];
   let fil=sessions.filter(s=>s.title.toLowerCase().includes(search.toLowerCase()));
   if(fT!=='all')fil=fil.filter(s=>s.track===fT);
   const sorted=[...fil].sort((a,b)=>a.date===b.date?a.startTime.localeCompare(b.startTime):a.date.localeCompare(b.date));
