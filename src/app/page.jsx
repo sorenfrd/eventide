@@ -68,7 +68,7 @@ const saveAcctData = async (acctId, eventId, d) => {
   try {
     // Save event
     if (d.event) {
-      const evRow = { account_id: acctId, name: d.event.name || '', date: d.event.date || null, end_date: d.event.endDate || null, location: d.event.location || '', description: d.event.description || '' };
+      const evRow = { account_id: acctId, name: d.event.name || '', date: d.event.date || null, end_date: d.event.endDate || null, location: d.event.location || '', description: d.event.description || '', ticket_types: d.ticketTypes || [], tracks: d.tracks || [] };
       const { data: existEv } = await sb.from('events').select('id').eq('id', eventId).single();
       if (existEv) await sb.from('events').update(evRow).eq('id', eventId);
       else await sb.from('events').insert({ ...evRow, id: eventId });
@@ -155,6 +155,8 @@ const loadAcctData = async (acctId, eventId) => {
     // Load event
     const { data: evData } = await sb.from('events').select('*').eq('id', eventId).single();
     const event = evData ? { name: evData.name, date: evData.date || '', endDate: evData.end_date || '', location: evData.location || '', description: evData.description || '' } : null;
+    const ticketTypes = evData?.ticket_types || [];
+    const tracks = evData?.tracks || [];
     // Load speakers
     const { data: spData } = await sb.from('speakers').select('*').eq('event_id', eventId);
     const speakers = (spData || []).map(s => ({
@@ -199,7 +201,7 @@ const loadAcctData = async (acctId, eventId) => {
     // Only return data object if we actually found something
     const hasData = event || speakers.length || sessions.length || attendees.length;
     if (!hasData) return null;
-    return { event, speakers, sessions, attendees, sTypes: sTypes.length ? sTypes : null, tags: tags.length ? tags : null, aC, aL, aF, documents, announcements };
+    return { event, speakers, sessions, attendees, sTypes: sTypes.length ? sTypes : null, tags: tags.length ? tags : null, aC, aL, aF, documents, announcements, ticketTypes, tracks };
   } catch (e) { console.error('loadAcctData error:', e); return null; }
 };
 
@@ -424,7 +426,7 @@ function PhotoUpload({photo,onChange}){const ref=useRef();return <div className=
 function Initials({name,color,photo,size=42}){const ini=name?.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase()||'?';if(photo)return <div className="pav" style={{width:size,height:size,minWidth:size}}><img src={photo} alt="" style={{width:'100%',height:'100%',objectFit:'cover',display:'block'}}/></div>;return <div className="pav" style={{width:size,height:size,minWidth:size,background:color||'var(--s3)'}}>{ini}</div>}
 function STag({type,types}){const t=(types||[]).find(x=>x.value===type);if(!t)return null;return <span className="tag" style={{background:`${t.color}22`,color:t.color}}>{t.label}</span>}
 function CTag({tag}){if(!tag)return null;return <span className="tag" style={{background:`${tag.color}22`,color:tag.color}}>{tag.label}</span>}
-function TTag({ticket}){const m={VIP:['var(--acc)','rgba(0,190,153,.12)'],General:['var(--acc2)','rgba(123,44,191,.12)'],Student:['var(--acc3)','rgba(0,150,199,.12)']};const[c,bg]=m[ticket]||['var(--t2)','var(--s3)'];return <span className="tag" style={{color:c,background:bg}}>{ticket}</span>}
+function TTag({ticket,ticketTypes}){const tt=(ticketTypes||[]).find(t=>t.label===ticket);const col=tt?.color||'var(--t2)';return <span className="tag" style={{color:col,background:col+'1a'}}>{ticket}</span>}
 function Toggle({val,onChange,label}){return <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'6px 0'}}><span style={{fontSize:12,color:'var(--t2)'}}>{label}</span><div className={`toggle${val?' on':''}`} onClick={()=>onChange(!val)}/></div>}
 function RoleBadge({role}){const m={owner:['#FFD166','rgba(255,209,102,.15)'],admin:['var(--acc)','rgba(0,190,153,.12)'],editor:['var(--acc3)','rgba(0,150,199,.12)'],speaker:['#F77F00','rgba(247,127,0,.12)'],attendee:['#9B59B6','rgba(155,89,182,.12)']};const[c,bg]=m[role]||['var(--t2)','var(--s3)'];return <span className="role-badge" style={{color:c,background:bg}}>{role}</span>}
 
@@ -472,12 +474,12 @@ function SpeakerForm({speaker,onSave,onClose}){
     <div className="fg"><label className="fl">Color</label><div className="cpicker">{AVATAR_COLORS.map(c=><div key={c} className={`cdot${f.color===c?' sel':''}`} style={{background:c}} onClick={()=>set('color',c)}/>)}<input type="color" value={f.color} onChange={e=>set('color',e.target.value)} style={{width:28,height:28,border:'none',borderRadius:'50%',cursor:'pointer',marginLeft:4}}/></div></div>
     <div className="factions"><button className="btn btn-s" onClick={onClose}>Cancel</button><button className="btn btn-p" onClick={()=>{if(f.name)onSave({...f,id:f.id||`s-${uid()}`})}}>{speaker?'Update':'Add'}</button></div></>;
 }
-function SessionForm({session,speakers,sTypes,tags,onSave,onClose,documents,setDocuments,doSave}){
+function SessionForm({session,speakers,sTypes,tags,tracks,onSave,onClose,documents,setDocuments,doSave}){
   const[f,setF]=useState(session||{title:'',description:'',track:'Main Stage',startTime:'09:00',endTime:'10:00',date:'2026-03-15',speakers:[],type:sTypes[0]?.value||'talk',room:'',tags:[],breakoutNum:0,signups:[]});
   const set=(k,v)=>setF(p=>({...p,[k]:v}));const tog=(k,id)=>set(k,f[k].includes(id)?f[k].filter(x=>x!==id):[...f[k],id]);
   return <><div className="fg"><label className="fl">Title *</label><input className="fi" value={f.title} onChange={e=>set('title',e.target.value)}/></div>
     <div className="fg"><label className="fl">Description</label><textarea className="fta" value={f.description} onChange={e=>set('description',e.target.value)} style={{minHeight:80}}/></div>
-    <div className="frow"><div className="fg"><label className="fl">Type</label><select className="fsel" value={f.type} onChange={e=>set('type',e.target.value)}>{sTypes.map(t=><option key={t.value} value={t.value}>{t.label}</option>)}</select></div><div className="fg"><label className="fl">Track</label><input className="fi" value={f.track} onChange={e=>set('track',e.target.value)}/></div></div>
+    <div className="frow"><div className="fg"><label className="fl">Type</label><select className="fsel" value={f.type} onChange={e=>set('type',e.target.value)}>{sTypes.map(t=><option key={t.value} value={t.value}>{t.label}</option>)}</select></div><div className="fg"><label className="fl">Track</label><select className="fsel" value={f.track} onChange={e=>set('track',e.target.value)}><option value="">None</option>{(tracks||[]).map(t=><option key={t.id} value={t.label}>{t.label}</option>)}</select></div></div>
     <div className="frow"><div className="fg"><label className="fl">Date</label><input className="fi" type="date" value={f.date} onChange={e=>set('date',e.target.value)}/></div><div className="fg"><label className="fl">Start</label><input className="fi" type="time" value={f.startTime} onChange={e=>set('startTime',e.target.value)}/></div><div className="fg"><label className="fl">End</label><input className="fi" type="time" value={f.endTime} onChange={e=>set('endTime',e.target.value)}/></div></div>
     <div className="frow"><div className="fg"><label className="fl">Room</label><input className="fi" value={f.room} onChange={e=>set('room',e.target.value)}/></div><div className="fg"><label className="fl">Breakout #</label><input className="fi" type="number" min="0" value={f.breakoutNum} onChange={e=>set('breakoutNum',parseInt(e.target.value)||0)}/></div><div className="fg"><label className="fl">Registration Limit</label><input className="fi" type="number" min="0" value={f.capacity||0} onChange={e=>set('capacity',parseInt(e.target.value)||0)} placeholder="0 = unlimited"/><div style={{fontSize:10,color:'var(--t3)',marginTop:3}}>Set to 0 for unlimited registrations</div></div></div>
     <div className="fg"><label className="fl">Speakers</label><div style={{display:'flex',flexWrap:'wrap',gap:6}}>{speakers.map(s=><button key={s.id} type="button" className={`btn btn-sm ${f.speakers.includes(s.id)?'btn-p':'btn-s'}`} onClick={()=>tog('speakers',s.id)}>{s.name}</button>)}</div></div>
@@ -499,7 +501,7 @@ function SessionForm({session,speakers,sTypes,tags,onSave,onClose,documents,setD
     </div>}
     <div className="factions"><button className="btn btn-s" onClick={onClose}>Cancel</button><button className="btn btn-p" onClick={()=>{if(f.title)onSave({...f,id:f.id||`ss-${uid()}`,signups:f.signups||[]})}}>{session?'Update':'Create'}</button></div></>;
 }
-function AttendeeForm({attendee,onSave,onClose}){const[f,setF]=useState(attendee||{name:'',email:'',ticket:'General',checkedIn:false});const set=(k,v)=>setF(p=>({...p,[k]:v}));return <><div className="frow"><div className="fg"><label className="fl">Name *</label><input className="fi" value={f.name} onChange={e=>set('name',e.target.value)}/></div><div className="fg"><label className="fl">Email</label><input className="fi" value={f.email} onChange={e=>set('email',e.target.value)}/></div></div><div className="fg"><label className="fl">Ticket</label><select className="fsel" value={f.ticket} onChange={e=>set('ticket',e.target.value)}><option>VIP</option><option>General</option><option>Student</option></select></div><div className="factions"><button className="btn btn-s" onClick={onClose}>Cancel</button><button className="btn btn-p" onClick={()=>{if(f.name)onSave({...f,id:f.id||`a-${uid()}`})}}>{attendee?'Update':'Add'}</button></div></>}
+function AttendeeForm({attendee,onSave,onClose,ticketTypes}){const[f,setF]=useState(attendee||{name:'',email:'',ticket:'General',checkedIn:false});const set=(k,v)=>setF(p=>({...p,[k]:v}));return <><div className="frow"><div className="fg"><label className="fl">Name *</label><input className="fi" value={f.name} onChange={e=>set('name',e.target.value)}/></div><div className="fg"><label className="fl">Email</label><input className="fi" value={f.email} onChange={e=>set('email',e.target.value)}/></div></div><div className="fg"><label className="fl">Ticket</label><select className="fsel" value={f.ticket} onChange={e=>set('ticket',e.target.value)}>{(ticketTypes||[{label:'General'}]).map(t=><option key={t.label} value={t.label}>{t.label}</option>)}</select></div><div className="factions"><button className="btn btn-s" onClick={onClose}>Cancel</button><button className="btn btn-p" onClick={()=>{if(f.name)onSave({...f,id:f.id||`a-${uid()}`})}}>{attendee?'Update':'Add'}</button></div></>}
 function TypeTagForm({item,onSave,onClose,label}){const[f,setF]=useState(item||{value:'',label:'',color:'#6C63FF'});const set=(k,v)=>setF(p=>({...p,[k]:v}));return <><div className="frow"><div className="fg"><label className="fl">{label} *</label><input className="fi" value={f.label} onChange={e=>{set('label',e.target.value);if(!item)set('value',e.target.value.toLowerCase().replace(/[^a-z0-9]/g,''))}}/></div><div className="fg"><label className="fl">Key</label><input className="fi" value={f.value||''} onChange={e=>set('value',e.target.value)}/></div></div><div className="fg"><label className="fl">Color</label><div style={{display:'flex',gap:8,alignItems:'center'}}><input type="color" value={f.color} onChange={e=>set('color',e.target.value)} style={{width:32,height:32,border:'none',borderRadius:6,cursor:'pointer'}}/><input className="fi" value={f.color} onChange={e=>set('color',e.target.value)} style={{width:100}}/></div></div><div className="factions"><button className="btn btn-s" onClick={onClose}>Cancel</button><button className="btn btn-p" onClick={()=>{if(f.label)onSave({...f,id:f.id||`tag-${uid()}`,value:f.value||f.label.toLowerCase().replace(/[^a-z0-9]/g,'')})}}>{item?'Update':'Add'}</button></div></>}
 function UserForm({user,onSave,onClose,isOwner,speakers}){
   const[f,setF]=useState(user||{name:'',email:'',password:'',role:'editor',speakerId:null});
@@ -664,13 +666,11 @@ ${features.showFooter?`<div style="text-align:center;padding:${hGap} 0;font-size
 }
 
 // ═══ PAGES ═══
-function DashboardPage({speakers,sessions,attendees,sTypes,event,announcements}){
+function DashboardPage({speakers,sessions,attendees,sTypes,event,announcements,ticketTypes}){
   const ck=attendees.filter(a=>a.checkedIn).length;
   const tracks=[...new Set(sessions.map(s=>s.track))];
   const totalSignups=attendees.reduce((s,a)=>s+(a.signups||[]).length,0);
-  const vip=attendees.filter(a=>a.ticket==='VIP').length;
-  const gen=attendees.filter(a=>a.ticket==='General').length;
-  const stu=attendees.filter(a=>a.ticket==='Student').length;
+  const ticketCounts=(ticketTypes||[]).map(t=>({label:t.label,color:t.color,count:attendees.filter(a=>a.ticket===t.label).length}));
   const topSessions=[...sessions].map(s=>({...s,regCount:attendees.filter(a=>(a.signups||[]).includes(s.id)).length})).sort((a,b)=>b.regCount-a.regCount).slice(0,5);
   const sessionsWithCap=sessions.filter(s=>s.capacity>0);
   const nearFull=sessionsWithCap.filter(s=>{const rc=attendees.filter(a=>(a.signups||[]).includes(s.id)).length;return rc>=s.capacity*0.8});
@@ -755,7 +755,7 @@ function SpeakersPage({speakers,sessions,setSpeakers,sTypes,doSave}){
   </div>;
 }
 
-function SessionsPage({sessions,speakers,setSessions,sTypes,tags,doSave,documents,setDocuments,attendees}){
+function SessionsPage({sessions,speakers,setSessions,sTypes,tags,tracks,doSave,documents,setDocuments,attendees}){
   const[modal,setModal]=useState(null);const[search,setSearch]=useState('');const[fT,setFT]=useState('all');const[fTy,setFTy]=useState('all');
   const save=s=>{setSessions(p=>p.find(x=>x.id===s.id)?p.map(x=>x.id===s.id?s:x):[...p,s]);setModal(null);doSave()};
   const del=id=>{setSessions(p=>p.filter(x=>x.id!==id));doSave()};
@@ -796,22 +796,22 @@ function SessionsPage({sessions,speakers,setSessions,sTypes,tags,doSave,document
           </div>
         </div>})}</div>})}
     {fil.length===0&&sessions.length>0&&<div style={{textAlign:'center',padding:60,color:'var(--t3)'}}>No matching sessions</div>}</>}
-    {modal&&<Modal title={modal===true?'Create Session':'Edit Session'} onClose={()=>setModal(null)} wide><SessionForm session={modal===true?null:modal} speakers={speakers} sTypes={sTypes} tags={tags} onSave={save} onClose={()=>setModal(null)} documents={documents} setDocuments={setDocuments} doSave={doSave}/></Modal>}
+    {modal&&<Modal title={modal===true?'Create Session':'Edit Session'} onClose={()=>setModal(null)} wide><SessionForm session={modal===true?null:modal} speakers={speakers} sTypes={sTypes} tags={tags} tracks={tracks} onSave={save} onClose={()=>setModal(null)} documents={documents} setDocuments={setDocuments} doSave={doSave}/></Modal>}
   </div>;
 }
 
-function AttendeesPage({attendees,setAttendees,doSave}){
+function AttendeesPage({attendees,setAttendees,doSave,ticketTypes}){
   const[modal,setModal]=useState(null);const[search,setSearch]=useState('');const[filter,setFilter]=useState('all');
   const save=a=>{setAttendees(p=>p.find(x=>x.id===a.id)?p.map(x=>x.id===a.id?a:x):[...p,a]);setModal(null);doSave()};
   const del=id=>{setAttendees(p=>p.filter(x=>x.id!==id));doSave()};
   const toggle=id=>{setAttendees(p=>p.map(a=>a.id===id?{...a,checkedIn:!a.checkedIn}:a));doSave()};
   let fil=attendees.filter(a=>`${a.name} ${a.email}`.toLowerCase().includes(search.toLowerCase()));
   if(filter==='in')fil=fil.filter(a=>a.checkedIn);if(filter==='out')fil=fil.filter(a=>!a.checkedIn);
-  if(['VIP','General','Student'].includes(filter))fil=fil.filter(a=>a.ticket===filter);
+  if((ticketTypes||[]).some(t=>t.label===filter))fil=fil.filter(a=>a.ticket===filter);
   return <div><div className="ph"><div><div className="pt">Attendees</div><div className="ps">{attendees.length} registered</div></div><div style={{display:'flex',gap:10}}><div className="sbar">{I.search}<input placeholder="Search..." value={search} onChange={e=>setSearch(e.target.value)}/></div><button className="btn btn-p" onClick={()=>setModal(true)}>{I.plus} Add</button></div></div>
-    <div style={{display:'flex',gap:5,marginBottom:14,flexWrap:'wrap'}}>{[['all','All'],['in','Checked In'],['out','Not In'],['VIP','VIP'],['General','General'],['Student','Student']].map(([k,l])=><button key={k} className={`btn btn-sm ${filter===k?'btn-p':'btn-s'}`} onClick={()=>setFilter(k)}>{l}</button>)}</div>
-    <div className="lc"><div className="lh"><span className="lht">Attendees</span><span style={{fontSize:11,color:'var(--t3)'}}>{fil.length}</span></div>{fil.map(a=><div key={a.id} className="li pc"><div className="pav" style={{width:34,height:34,minWidth:34,background:a.checkedIn?'var(--ok)':'var(--s3)',color:a.checkedIn?'#fff':'var(--t2)',cursor:'pointer',fontSize:a.checkedIn?undefined:10}} onClick={()=>toggle(a.id)}>{a.checkedIn?I.check:a.name.split(' ').map(w=>w[0]).join('').slice(0,2)}</div><div className="pi"><div className="pn">{a.name}</div><div className="pd">{a.email}</div></div><TTag ticket={a.ticket}/><div className="pa" style={{marginLeft:6}}><button className="btn btn-g btn-sm" onClick={()=>setModal(a)}>{I.edit}</button><button className="btn btn-g btn-sm" style={{color:'var(--err)'}} onClick={()=>del(a.id)}>{I.trash}</button></div></div>)}{fil.length===0&&<div style={{padding:40,textAlign:'center',color:'var(--t3)'}}>None</div>}</div>
-    {modal&&<Modal title={modal===true?'Add':'Edit'} onClose={()=>setModal(null)}><AttendeeForm attendee={modal===true?null:modal} onSave={save} onClose={()=>setModal(null)}/></Modal>}
+    <div style={{display:'flex',gap:5,marginBottom:14,flexWrap:'wrap'}}>{[['all','All'],['in','Checked In'],['out','Not In'],...(ticketTypes||[]).map(t=>[t.label,t.label])].map(([k,l])=><button key={k} className={`btn btn-sm ${filter===k?'btn-p':'btn-s'}`} onClick={()=>setFilter(k)}>{l}</button>)}</div>
+    <div className="lc"><div className="lh"><span className="lht">Attendees</span><span style={{fontSize:11,color:'var(--t3)'}}>{fil.length}</span></div>{fil.map(a=><div key={a.id} className="li pc"><div className="pav" style={{width:34,height:34,minWidth:34,background:a.checkedIn?'var(--ok)':'var(--s3)',color:a.checkedIn?'#fff':'var(--t2)',cursor:'pointer',fontSize:a.checkedIn?undefined:10}} onClick={()=>toggle(a.id)}>{a.checkedIn?I.check:a.name.split(' ').map(w=>w[0]).join('').slice(0,2)}</div><div className="pi"><div className="pn">{a.name}</div><div className="pd">{a.email}</div></div><TTag ticket={a.ticket} ticketTypes={ticketTypes}/><div className="pa" style={{marginLeft:6}}><button className="btn btn-g btn-sm" onClick={()=>setModal(a)}>{I.edit}</button><button className="btn btn-g btn-sm" style={{color:'var(--err)'}} onClick={()=>del(a.id)}>{I.trash}</button></div></div>)}{fil.length===0&&<div style={{padding:40,textAlign:'center',color:'var(--t3)'}}>None</div>}</div>
+    {modal&&<Modal title={modal===true?'Add':'Edit'} onClose={()=>setModal(null)}><AttendeeForm attendee={modal===true?null:modal} onSave={save} onClose={()=>setModal(null)} ticketTypes={ticketTypes}/></Modal>}
   </div>;
 }
 
@@ -928,19 +928,30 @@ function AgendaPage({sessions,speakers,event,sTypes,tags,aC,setAC,aL,setAL,aF,se
 }
 
 // ═══ LABELS ═══
-function LabelsPage({sTypes,setSTypes,tags,setTags,doSave}){
+function LabelsPage({sTypes,setSTypes,tags,setTags,ticketTypes,setTicketTypes,tracks,setTracks,doSave}){
   const[m,setM]=useState(null);
   const sT=t=>{setSTypes(p=>p.find(x=>x.value===t.value)?p.map(x=>x.value===t.value?t:x):[...p,t]);setM(null);doSave()};
   const dT=v=>{setSTypes(p=>p.filter(x=>x.value!==v));doSave()};
   const sTg=t=>{setTags(p=>p.find(x=>x.id===t.id)?p.map(x=>x.id===t.id?t:x):[...p,t]);setM(null);doSave()};
   const dTg=id=>{setTags(p=>p.filter(x=>x.id!==id));doSave()};
-  return <div><div className="ph"><div><div className="pt">Labels & Tags</div><div className="ps">Organize sessions with types and tags</div></div></div>
+  const sTT=t=>{setTicketTypes(p=>p.find(x=>x.id===t.id)?p.map(x=>x.id===t.id?t:x):[...p,t]);setM(null);doSave()};
+  const dTT=id=>{setTicketTypes(p=>p.filter(x=>x.id!==id));doSave()};
+  const sTr=t=>{setTracks(p=>p.find(x=>x.id===t.id)?p.map(x=>x.id===t.id?t:x):[...p,t]);setM(null);doSave()};
+  const dTr=id=>{setTracks(p=>p.filter(x=>x.id!==id));doSave()};
+  return <div><div className="ph"><div><div className="pt">Labels & Tags</div><div className="ps">Organize sessions, tickets, and tracks</div></div></div>
     <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:20}}>
       <div><div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:10}}><span style={{fontSize:13,fontWeight:700}}>Session Types</span><button className="btn btn-p btn-sm" onClick={()=>setM({k:'type'})}>{I.plus} Add</button></div><div className="lc">{sTypes.map(t=><div key={t.value} className="li pc"><div style={{width:22,height:22,borderRadius:5,background:t.color,flexShrink:0}}/><div className="pi"><div className="pn">{t.label}</div><div className="pd">{t.value}</div></div><div className="pa"><button className="btn btn-g btn-sm" onClick={()=>setM({k:'type',i:t})}>{I.edit}</button><button className="btn btn-g btn-sm" style={{color:'var(--err)'}} onClick={()=>dT(t.value)}>{I.trash}</button></div></div>)}</div></div>
       <div><div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:10}}><span style={{fontSize:13,fontWeight:700}}>Tags</span><button className="btn btn-p btn-sm" onClick={()=>setM({k:'tag'})}>{I.plus} Add</button></div><div className="lc">{tags.map(t=><div key={t.id} className="li pc"><div style={{width:22,height:22,borderRadius:5,background:t.color,flexShrink:0}}/><div className="pi"><div className="pn">{t.label}</div></div><div className="pa"><button className="btn btn-g btn-sm" onClick={()=>setM({k:'tag',i:t})}>{I.edit}</button><button className="btn btn-g btn-sm" style={{color:'var(--err)'}} onClick={()=>dTg(t.id)}>{I.trash}</button></div></div>)}{tags.length===0&&<div style={{padding:24,textAlign:'center',color:'var(--t3)',fontSize:12}}>None</div>}</div></div>
     </div>
+    </div>
+    <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:20,marginTop:20}}>
+      <div><div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:10}}><span style={{fontSize:13,fontWeight:700}}>Ticket Types</span><button className="btn btn-p btn-sm" onClick={()=>setM({k:'ticket'})}>{I.plus} Add</button></div><div className="lc">{(ticketTypes||[]).map(t=><div key={t.id} className="li pc"><div style={{width:22,height:22,borderRadius:5,background:t.color,flexShrink:0}}/><div className="pi"><div className="pn">{t.label}</div></div><div className="pa"><button className="btn btn-g btn-sm" onClick={()=>setM({k:'ticket',i:t})}>{I.edit}</button><button className="btn btn-g btn-sm" style={{color:'var(--err)'}} onClick={()=>dTT(t.id)}>{I.trash}</button></div></div>)}{(!ticketTypes||ticketTypes.length===0)&&<div style={{padding:24,textAlign:'center',color:'var(--t3)',fontSize:12}}>None</div>}</div></div>
+      <div><div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:10}}><span style={{fontSize:13,fontWeight:700}}>Tracks</span><button className="btn btn-p btn-sm" onClick={()=>setM({k:'track'})}>{I.plus} Add</button></div><div className="lc">{(tracks||[]).map(t=><div key={t.id} className="li pc"><div style={{width:22,height:22,borderRadius:5,background:t.color,flexShrink:0}}/><div className="pi"><div className="pn">{t.label}</div></div><div className="pa"><button className="btn btn-g btn-sm" onClick={()=>setM({k:'track',i:t})}>{I.edit}</button><button className="btn btn-g btn-sm" style={{color:'var(--err)'}} onClick={()=>dTr(t.id)}>{I.trash}</button></div></div>)}{(!tracks||tracks.length===0)&&<div style={{padding:24,textAlign:'center',color:'var(--t3)',fontSize:12}}>None</div>}</div></div>
+    </div>
     {m?.k==='type'&&<Modal title={m.i?'Edit Type':'Add Type'} onClose={()=>setM(null)}><TypeTagForm item={m.i} label="Type" onSave={sT} onClose={()=>setM(null)}/></Modal>}
     {m?.k==='tag'&&<Modal title={m.i?'Edit Tag':'Add Tag'} onClose={()=>setM(null)}><TypeTagForm item={m.i} label="Tag" onSave={sTg} onClose={()=>setM(null)}/></Modal>}
+    {m?.k==='ticket'&&<Modal title={m.i?'Edit Ticket Type':'Add Ticket Type'} onClose={()=>setM(null)}><TypeTagForm item={m.i} label="Ticket Type" onSave={sTT} onClose={()=>setM(null)}/></Modal>}
+    {m?.k==='track'&&<Modal title={m.i?'Edit Track':'Add Track'} onClose={()=>setM(null)}><TypeTagForm item={m.i} label="Track" onSave={sTr} onClose={()=>setM(null)}/></Modal>}
   </div>;
 }
 
@@ -1295,6 +1306,8 @@ export default function App(){
   const[aC,setAC]=useState(DEFAULT_COLORS);const[aL,setAL]=useState(DEFAULT_LAYOUT);const[aF,setAF]=useState(DEFAULT_FEATURES);
   const[sidebarOpen,setSidebarOpen]=useState(false);
   const[announcements,setAnnouncements]=useState([]);
+  const[ticketTypes,setTicketTypes]=useState([{id:'tt-1',label:'VIP',color:'#00BE99'},{id:'tt-2',label:'General',color:'#7B2CBF'},{id:'tt-3',label:'Student',color:'#0096C7'}]);
+  const[tracks,setTracks]=useState([{id:'tr-1',label:'Main Stage',color:'#00BE99'},{id:'tr-2',label:'Workshop',color:'#F59E0B'},{id:'tr-3',label:'Technical',color:'#3B82F6'}]);
   const[documents,setDocuments]=useState([]);
   const[eventsList,setEventsList]=useState([]);
   const[curEventId,setCurEventId]=useState('');
@@ -1375,7 +1388,7 @@ export default function App(){
                 if(d.sessions?.length)setSessions(d.sessions);if(d.attendees?.length)setAttendees(d.attendees);
                 if(d.sTypes?.length)setSTypes(d.sTypes);if(d.tags?.length)setTags(d.tags);
                 if(d.aC)setAC(d.aC);if(d.aL)setAL(d.aL);if(d.aF)setAF(d.aF);
-                if(d.documents?.length)setDocuments(d.documents);if(d.announcements?.length)setAnnouncements(d.announcements);
+                if(d.documents?.length)setDocuments(d.documents);if(d.announcements?.length)setAnnouncements(d.announcements);if(d.ticketTypes?.length)setTicketTypes(d.ticketTypes);if(d.tracks?.length)setTracks(d.tracks);
               }
             }
             setPage(user.role==='attendee'?'my-schedule':user.role==='speaker'?'my-schedule':'dashboard');
@@ -1396,6 +1409,7 @@ export default function App(){
     if(d.tags?.length)setTags(d.tags); else setTags([]);
     if(d.aC)setAC(d.aC);if(d.aL)setAL(d.aL);if(d.aF)setAF(d.aF);
     setDocuments(d.documents||[]);setAnnouncements(d.announcements||[]);
+    if(d.ticketTypes?.length)setTicketTypes(d.ticketTypes);if(d.tracks?.length)setTracks(d.tracks);
   } else {
     // New/empty event — reset all state
     setEvent({name:'',date:'',endDate:'',location:'',description:''});
@@ -1407,8 +1421,8 @@ export default function App(){
   const flash=()=>{setToast('Saved!');setTimeout(()=>setToast(''),1500)};
 
   // Save uses state counter (triggers re-render + effect) + dataRef (always has latest)
-  const dataRef=useRef({event,speakers,sessions,attendees,sTypes,tags,aC,aL,aF,announcements,documents});
-  useEffect(()=>{dataRef.current={event,speakers,sessions,attendees,sTypes,tags,aC,aL,aF,announcements,documents}});
+  const dataRef=useRef({event,speakers,sessions,attendees,sTypes,tags,aC,aL,aF,announcements,documents,ticketTypes,tracks});
+  useEffect(()=>{dataRef.current={event,speakers,sessions,attendees,sTypes,tags,aC,aL,aF,announcements,documents,ticketTypes,tracks}});
   const[saveCount,setSaveCount]=useState(0);
   const[saving,setSaving]=useState(false);
   const doSave=useCallback(()=>{setSaveCount(c=>c+1)},[]);
@@ -1485,10 +1499,11 @@ export default function App(){
           <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2.5 4L5 6.5L7.5 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg>
         </div>
         {evSwitcherOpen&&<div style={{position:'absolute',left:10,right:10,top:'100%',background:'var(--s1)',border:'1px solid var(--b2)',borderRadius:'var(--rl)',padding:6,zIndex:50,boxShadow:'0 12px 40px rgba(0,0,0,.5)',maxHeight:260,overflowY:'auto'}}>
-          {eventsList.map(ev=><div key={ev.id} onClick={()=>{switchEvent(ev.id);setEvSwitcherOpen(false)}} style={{display:'flex',alignItems:'center',gap:8,padding:'7px 10px',borderRadius:'var(--rs)',cursor:'pointer',background:curEventId===ev.id?'rgba(0,190,153,.08)':'transparent',marginBottom:2}}>
+          {eventsList.map(ev=><div key={ev.id} style={{display:'flex',alignItems:'center',gap:4,padding:'4px 6px 4px 10px',borderRadius:'var(--rs)',background:curEventId===ev.id?'rgba(0,190,153,.08)':'transparent',marginBottom:2}}>
             <div style={{width:6,height:6,borderRadius:3,background:curEventId===ev.id?'var(--acc)':'var(--t3)',flexShrink:0}}/>
-            <div style={{flex:1,minWidth:0}}><div style={{fontSize:11,fontWeight:curEventId===ev.id?700:500,color:curEventId===ev.id?'var(--t1)':'var(--t2)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{ev.name}</div></div>
+            <div onClick={()=>{switchEvent(ev.id);setEvSwitcherOpen(false)}} style={{flex:1,minWidth:0,cursor:'pointer',padding:'3px 4px'}}><div style={{fontSize:11,fontWeight:curEventId===ev.id?700:500,color:curEventId===ev.id?'var(--t1)':'var(--t2)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{ev.name}</div></div>
             {curEventId===ev.id&&<span style={{fontSize:9,color:'var(--acc)'}}>✓</span>}
+            {eventsList.length>1&&<button onClick={async(e)=>{e.stopPropagation();if(!confirm('Delete event "'+ev.name+'"? This cannot be undone.'))return;if(sb)await sb.from('events').delete().eq('id',ev.id);const newList=eventsList.filter(x=>x.id!==ev.id);setEventsList(newList);if(curEventId===ev.id&&newList.length){switchEvent(newList[0].id)}}} style={{background:'none',border:'none',cursor:'pointer',padding:'2px 4px',color:'var(--t3)',fontSize:10,lineHeight:1}} title="Delete event">✕</button>}
           </div>)}
           <div style={{borderTop:'1px solid var(--b1)',marginTop:4,paddingTop:6}}>
             <input value={newEvName} onChange={e=>setNewEvName(e.target.value)} placeholder="New event name..." style={{width:'100%',background:'var(--s2)',border:'1px solid var(--b1)',borderRadius:'var(--rs)',padding:'6px 10px',color:'var(--t1)',fontSize:11,outline:'none',marginBottom:4}}/>
@@ -1504,11 +1519,11 @@ export default function App(){
       </div>
     </nav>
     <main className="mn">
-      {page==='dashboard'&&<DashboardPage speakers={speakers} sessions={sessions} attendees={attendees} sTypes={sTypes} event={event} announcements={announcements}/>}
-      {page==='sessions'&&<SessionsPage sessions={sessions} speakers={speakers} setSessions={setSessions} sTypes={sTypes} tags={tags} doSave={doSave} documents={documents} setDocuments={setDocuments} attendees={attendees}/>}
+      {page==='dashboard'&&<DashboardPage speakers={speakers} sessions={sessions} attendees={attendees} sTypes={sTypes} event={event} announcements={announcements} ticketTypes={ticketTypes}/>}
+      {page==='sessions'&&<SessionsPage sessions={sessions} speakers={speakers} setSessions={setSessions} sTypes={sTypes} tags={tags} tracks={tracks} doSave={doSave} documents={documents} setDocuments={setDocuments} attendees={attendees}/>}
       {page==='speakers'&&<SpeakersPage speakers={speakers} sessions={sessions} setSpeakers={setSpeakers} sTypes={sTypes} doSave={doSave}/>}
-      {page==='attendees'&&<AttendeesPage attendees={attendees} setAttendees={setAttendees} doSave={doSave}/>}
-      {page==='labels'&&<LabelsPage sTypes={sTypes} setSTypes={setSTypes} tags={tags} setTags={setTags} doSave={doSave}/>}
+      {page==='attendees'&&<AttendeesPage attendees={attendees} setAttendees={setAttendees} doSave={doSave} ticketTypes={ticketTypes}/>}
+      {page==='labels'&&<LabelsPage sTypes={sTypes} setSTypes={setSTypes} tags={tags} setTags={setTags} ticketTypes={ticketTypes} setTicketTypes={setTicketTypes} tracks={tracks} setTracks={setTracks} doSave={doSave}/>}
       {page==='agenda'&&<AgendaPage sessions={sessions} speakers={speakers} event={event} sTypes={sTypes} tags={tags} aC={aC} setAC={setAC} aL={aL} setAL={setAL} aF={aF} setAF={setAF} doSave={doSave} curAcct={curAcct}/>}
       {page==='team'&&curAcct&&<UsersPage acct={curAcct} setAcct={setCurAcct} curUser={curUser} doSave={doSave} speakers={speakers}/>}
       {page==='integrations'&&<IntegrationsPage/>}
@@ -1520,7 +1535,7 @@ export default function App(){
       {(page==='my-schedule')&&<AttendeeSchedulePage sessions={sessions} speakers={speakers} sTypes={sTypes} tags={tags} event={event} curUser={curUser} attendees={attendees} setAttendees={setAttendees} doSave={doSave}/>}
       {(page==='browse')&&<AttendeeBrowsePage sessions={sessions} speakers={speakers} sTypes={sTypes} tags={tags} curUser={curUser} attendees={attendees} setAttendees={setAttendees} doSave={doSave}/>}
       {page==='my-profile'&&<AttendeeProfilePage curUser={curUser} acct={curAcct} setAcct={setCurAcct} setCurUser={setCurUser} doSave={doSave}/>}
-      {page==='speaker-sessions'&&<SpeakerSessionsPage sessions={sessions} speakers={speakers} setSessions={setSessions} sTypes={sTypes} tags={tags} doSave={doSave} curUser={curUser} attendees={attendees} documents={documents} setDocuments={setDocuments}/>}
+      {page==='speaker-sessions'&&<SpeakerSessionsPage sessions={sessions} speakers={speakers} setSessions={setSessions} sTypes={sTypes} tags={tags} tracks={tracks} doSave={doSave} curUser={curUser} attendees={attendees} documents={documents} setDocuments={setDocuments}/>}
       {page==='speaker-profile'&&<ProfilePage curUser={curUser} acct={curAcct} setAcct={setCurAcct} setCurUser={setCurUser} doSave={doSave}/>}
     </main></div>
   </>;
