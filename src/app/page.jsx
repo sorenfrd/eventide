@@ -652,8 +652,7 @@ function genAgendaHTML(sessions,speakers,event,colors,layout,features,sTypes,tag
       return `<div class="agenda-card" data-title="${s.title.toLowerCase()}" data-tags="${sTags.map(t=>t.label.toLowerCase()).join(',')}" data-type="${s.type}" data-breakout="${s.breakoutNum}" data-time="${s.startTime}" ${clk}${cardCSS}border-radius:${br};padding:${cPad};${features.accentBorder?`border-left:3px solid ${tc};`:''}display:flex;flex-direction:column;height:100%;min-width:0;overflow:hidden;">
         <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">
           <div style="flex:1;min-width:0">
-            <div style="font-family:${c.fontDisplay};font-size:${fsT};font-weight:600;color:${c.text};line-height:1.3">${s.title}</div>
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px">
               ${features.showType?`<span style="font-size:${fs2};font-weight:700;padding:2px 8px;border-radius:12px;background:${tc}22;color:color-mix(in srgb, ${tc} 40%, ${c.text})">${td?.label||s.type}</span>`:''}
               ${features.showTrack&&s.track?`<span style="font-size:${fs2};color:${c.textDim}">${s.track}</span>`:''}
             </div>
@@ -679,7 +678,8 @@ function genAgendaHTML(sessions,speakers,event,colors,layout,features,sTypes,tag
     return `<div class="agenda-card" data-title="${s.title.toLowerCase()}" data-tags="${sTags.map(t=>t.label.toLowerCase()).join(',')}" data-type="${s.type}" data-breakout="${s.breakoutNum}" data-time="${s.startTime}" ${clk}${cardCSS}border-radius:${br};padding:${cPad};margin-bottom:${cGap};${features.accentBorder?`border-left:3px solid ${tc};`:''}">
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:${secGap}">
         <div style="flex:1;min-width:0">
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px">
+          <div style="font-family:${c.fontDisplay};font-size:${fsT};font-weight:600;color:${c.text};line-height:1.3">${s.title}</div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;margin-bottom:2px">
             ${features.showType?`<span style="font-size:${fs2};font-weight:700;padding:2px 8px;border-radius:12px;background:${tc}22;color:color-mix(in srgb, ${tc} 40%, ${c.text})">${td?.label||s.type}</span>`:''}
             ${features.showTrack&&s.track?`<span style="font-size:${fs2};color:${c.textDim}">${s.track}</span>`:''}
             ${sTags.map(t=>`<span style="font-size:10px;font-weight:600;padding:2px 6px;border-radius:10px;background:${t.color}22;color:color-mix(in srgb, ${t.color} 40%, ${c.text})">${t.label}</span>`).join('')}

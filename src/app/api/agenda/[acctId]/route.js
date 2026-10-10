@@ -205,8 +205,7 @@ function genAgendaHTML(sessions, speakers, event, colors, layout, features, sTyp
     if (inGrid) {
       return `<div class="agenda-card" data-title="${s.title.toLowerCase()}" data-tags="${sTags.map((t) => t.label.toLowerCase()).join(",")}" data-type="${s.type}" data-breakout="${s.breakoutNum}" data-time="${s.startTime}" ${clk}${cardCSS}border-radius:${br};padding:${cPad};${features.accentBorder ? `border-left:3px solid ${tc};` : ""}display:flex;flex-direction:column;height:100%;min-width:0;overflow:hidden;">
         <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap">
-          <div style="flex:1;min-width:0"><div style="font-family:${c.fontDisplay};font-size:${fsT};font-weight:600;color:${c.text};line-height:1.3">${s.title}</div>
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px">${typeHTML}${trackHTML}</div><div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:4px">${tagHTML}${boHTML}</div></div>
+          <div style="flex:1;min-width:0"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px">${typeHTML}${trackHTML}</div><div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:4px">${tagHTML}${boHTML}</div></div>
           <div style="text-align:right;flex-shrink:0;white-space:nowrap"><div style="font-size:${fs0};font-weight:600;color:${c.text}">${fmt12(s.startTime)} – ${fmt12(s.endTime)}</div>${roomHTML}${hintHTML}</div>
         </div>
         <div style="font-family:${c.fontDisplay};font-size:${fsT};font-weight:600;color:${c.text};line-height:1.25;margin:6px 0 4px">${s.title}</div>
@@ -218,7 +217,7 @@ function genAgendaHTML(sessions, speakers, event, colors, layout, features, sTyp
 
     return `<div class="agenda-card" data-title="${s.title.toLowerCase()}" data-tags="${sTags.map((t) => t.label.toLowerCase()).join(",")}" data-type="${s.type}" data-breakout="${s.breakoutNum}" data-time="${s.startTime}" ${clk}${cardCSS}border-radius:${br};padding:${cPad};margin-bottom:${cGap};${features.accentBorder ? `border-left:3px solid ${tc};` : ""}">
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:${secGap};flex-wrap:wrap">
-        <div style="flex:1;min-width:0"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px">${typeHTML}${trackHTML}${tagHTML}${boHTML}</div>
+        <div style="flex:1;min-width:0"><div style="font-family:${c.fontDisplay};font-size:${fsT};font-weight:600;color:${c.text};line-height:1.3">${s.title}</div><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;margin-bottom:2px">${typeHTML}${trackHTML}${tagHTML}${boHTML}</div>
           ${collapsed}${!pop && features.enableSignups ? signupBtn : ""}
         </div>
         <div style="text-align:right;flex-shrink:0"><div style="font-size:${fs0};font-weight:600;color:${c.text};white-space:nowrap">${fmt12(s.startTime)} – ${fmt12(s.endTime)}</div>${roomHTML}${hintHTML}</div>
