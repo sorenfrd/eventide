@@ -13,6 +13,9 @@
 // ═══════════════════════════════════════════════════════════════════
 
 import { createClient } from "@supabase/supabase-js";
+import { agendaRoomsHTML } from "@/lib/agendaRooms";
+
+const fmt12 = (t) => { if (!t) return ""; const [h, m] = t.split(":"); const hr = parseInt(h); if (isNaN(hr)) return t; return (hr % 12 === 0 ? 12 : hr % 12) + ":" + m + " " + (hr >= 12 ? "PM" : "AM"); };
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 const SUPABASE_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
@@ -40,19 +43,19 @@ const DEFAULT_SESSION_TYPES = [
   { value: "lightning", label: "Lightning Talk", color: "#EF233C" },
 ];
 const DEFAULT_COLORS = {
-  bg: "#0B0B14", surface: "#14142B", surface2: "#1E1E3F", border: "#2D2D5E",
-  text: "#E8E8F0", textDim: "#9090B8", accent: "#00BE99", accent2: "#7B2CBF",
-  fontBody: "'Plus Jakarta Sans',sans-serif", fontDisplay: "'Syne',sans-serif",
+  bg: "#FFFFFF", surface: "#FFFFFF", surface2: "#F4F4F5", border: "#E4E4E7",
+  text: "#09090B", textDim: "#52525B", accent: "#18181B", accent2: "#2563EB",
+  fontBody: "'Geist',sans-serif", fontDisplay: "'Geist',sans-serif",
 };
 const DEFAULT_LAYOUT = {
-  layoutMode: "linear", cardStyle: "elevated", borderRadius: "round",
+  layoutMode: "linear", cardStyle: "minimal", borderRadius: "soft",
   density: "normal", headerAlign: "left", maxWidth: "900px",
   padding: "32px", maxColumns: 3,
 };
 const DEFAULT_FEATURES = {
   showHeader: true, showFooter: true, showDescription: true, showSpeakers: true,
   showType: true, showTrack: true, showRoom: true, showDateHeaders: true,
-  showEventDesc: true, accentBorder: true, enablePopouts: false,
+  showEventDesc: true, accentBorder: false, enablePopouts: false,
   enableSignups: false, showSearch: true, showSort: true, showTagFilter: true,
   footerText: "Powered by Eventide",
 };
@@ -192,9 +195,9 @@ function genAgendaHTML(sessions, speakers, event, colors, layout, features, sTyp
       ? ` onclick="(function(el){var a=el.querySelector('.s-c'),b=el.querySelector('.s-e'),h=el.querySelector('.s-h');if(!b)return;var o=b.style.display!=='none';b.style.display=o?'none':'block';if(a)a.style.display=o?'block':'none';if(h)h.textContent=o?'Click for details':'Click to collapse'})(this)" style="cursor:pointer;`
       : `style="`;
 
-    const tagHTML = sTags.map((t) => `<span style="font-size:8px;font-weight:700;padding:2px 6px;border-radius:10px;background:${t.color}22;color:${t.color}">${t.label}</span>`).join("");
-    const boHTML = s.breakoutNum > 0 ? `<span style="font-size:8px;font-weight:700;padding:2px 6px;border-radius:10px;background:${c.accent}15;color:${c.accent}">Breakout ${s.breakoutNum}</span>` : "";
-    const typeHTML = features.showType ? `<span style="font-size:${fs2};font-weight:700;padding:2px 8px;border-radius:12px;background:${tc}22;color:${tc};text-transform:uppercase;letter-spacing:.5px">${td?.label || s.type}</span>` : "";
+    const tagHTML = sTags.map((t) => `<span style="font-size:10px;font-weight:600;padding:2px 6px;border-radius:10px;background:${t.color}22;color:color-mix(in srgb, ${t.color} 60%, ${c.text})">${t.label}</span>`).join("");
+    const boHTML = s.breakoutNum > 0 ? `<span style="font-size:10px;font-weight:600;padding:2px 6px;border-radius:10px;background:${c.accent}15;color:${c.accent}">Breakout ${s.breakoutNum}</span>` : "";
+    const typeHTML = features.showType ? `<span style="font-size:${fs2};font-weight:700;padding:2px 8px;border-radius:12px;background:${tc}22;color:color-mix(in srgb, ${tc} 60%, ${c.text});text-transform:uppercase;letter-spacing:.5px">${td?.label || s.type}</span>` : "";
     const trackHTML = features.showTrack && s.track ? `<span style="font-size:${fs2};color:${c.textDim}">${s.track}</span>` : "";
     const roomHTML = features.showRoom && s.room ? `<div style="font-size:${fs2};color:${c.textDim};margin-top:2px">${s.room}</div>` : "";
     const hintHTML = pop ? `<div class="s-h" style="font-size:9px;color:${c.accent};margin-top:4px">Click for details</div>` : "";
@@ -203,7 +206,7 @@ function genAgendaHTML(sessions, speakers, event, colors, layout, features, sTyp
       return `<div class="agenda-card" data-title="${s.title.toLowerCase()}" data-tags="${sTags.map((t) => t.label.toLowerCase()).join(",")}" data-type="${s.type}" data-breakout="${s.breakoutNum}" data-time="${s.startTime}" ${clk}${cardCSS}border-radius:${br};padding:${cPad};${features.accentBorder ? `border-left:3px solid ${tc};` : ""}display:flex;flex-direction:column;height:100%;min-width:0;overflow:hidden;">
         <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap">
           <div style="flex:1;min-width:0"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px">${typeHTML}${trackHTML}</div><div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:4px">${tagHTML}${boHTML}</div></div>
-          <div style="text-align:right;flex-shrink:0;white-space:nowrap"><div style="font-size:${fs0};font-weight:600;color:${c.text}">${s.startTime} – ${s.endTime}</div>${roomHTML}${hintHTML}</div>
+          <div style="text-align:right;flex-shrink:0;white-space:nowrap"><div style="font-size:${fs0};font-weight:600;color:${c.text}">${fmt12(s.startTime)} – ${fmt12(s.endTime)}</div>${roomHTML}${hintHTML}</div>
         </div>
         <div style="font-family:${c.fontDisplay};font-size:${fsT};font-weight:600;color:${c.text};line-height:1.25;margin:6px 0 4px">${s.title}</div>
         <div style="flex:1">${collapsed}</div>
@@ -218,7 +221,7 @@ function genAgendaHTML(sessions, speakers, event, colors, layout, features, sTyp
           <div style="font-family:${c.fontDisplay};font-size:${fsT};font-weight:600;color:${c.text};line-height:1.3">${s.title}</div>
           ${collapsed}${!pop && features.enableSignups ? signupBtn : ""}
         </div>
-        <div style="text-align:right;flex-shrink:0"><div style="font-size:${fs0};font-weight:600;color:${c.text};white-space:nowrap">${s.startTime} – ${s.endTime}</div>${roomHTML}${hintHTML}</div>
+        <div style="text-align:right;flex-shrink:0"><div style="font-size:${fs0};font-weight:600;color:${c.text};white-space:nowrap">${fmt12(s.startTime)} – ${fmt12(s.endTime)}</div>${roomHTML}${hintHTML}</div>
       </div>
       ${expanded}
     </div>`;
@@ -227,11 +230,13 @@ function genAgendaHTML(sessions, speakers, event, colors, layout, features, sTyp
   // Search / sort / filter bars
   const searchBar = features.showSearch ? `<div style="margin-bottom:${secGap};position:relative"><input id="agenda-search" type="text" placeholder="Search sessions..." oninput="filterAgenda()" style="width:100%;padding:10px 14px 10px 36px;border-radius:${br};border:1px solid ${c.border};background:${c.surface};color:${c.text};font-family:${c.fontBody};font-size:13px;outline:none"/><svg style="position:absolute;top:50%;left:12px;transform:translateY(-50%);opacity:.4;pointer-events:none" width="14" height="14" fill="none" stroke="${c.text}" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg></div>` : "";
   const sortBar = features.showSort ? `<div style="display:flex;gap:6px;margin-bottom:${secGap};flex-wrap:wrap">${["time", "title", "type"].concat(isConcurrent && hasConcurrent ? ["breakout"] : []).map((k) => `<button onclick="sortAgenda('${k}')" style="padding:5px 12px;border-radius:${br};border:1px solid ${c.border};background:${c.surface};color:${c.textDim};font-size:11px;font-weight:600;cursor:pointer;font-family:inherit">By ${k[0].toUpperCase() + k.slice(1)}</button>`).join("")}</div>` : "";
-  const tagFilter = features.showTagFilter && (tags || []).length ? `<div style="display:flex;gap:6px;margin-bottom:${secGap};flex-wrap:wrap"><button class="tag-btn" onclick="filterByTag('')" style="padding:4px 10px;border-radius:12px;border:1px solid ${c.border};background:${c.surface};color:${c.textDim};font-size:10px;font-weight:700;cursor:pointer;font-family:inherit">All</button>${(tags || []).map((t) => `<button class="tag-btn" data-tag="${t.label.toLowerCase()}" onclick="filterByTag('${t.label.toLowerCase()}')" style="padding:4px 10px;border-radius:12px;border:1px solid ${t.color}44;background:${t.color}15;color:${t.color};font-size:10px;font-weight:700;cursor:pointer;font-family:inherit;opacity:.5">${t.label}</button>`).join("")}</div>` : "";
+  const tagFilter = features.showTagFilter && (tags || []).length ? `<div style="display:flex;gap:6px;margin-bottom:${secGap};flex-wrap:wrap"><button class="tag-btn" onclick="filterByTag('')" style="padding:4px 10px;border-radius:12px;border:1px solid ${c.border};background:${c.surface};color:${c.textDim};font-size:10px;font-weight:700;cursor:pointer;font-family:inherit">All</button>${(tags || []).map((t) => `<button class="tag-btn" data-tag="${t.label.toLowerCase()}" onclick="filterByTag('${t.label.toLowerCase()}')" style="padding:4px 10px;border-radius:12px;border:1px solid ${t.color}44;background:${t.color}15;color:color-mix(in srgb, ${t.color} 60%, ${c.text});font-size:10px;font-weight:700;cursor:pointer;font-family:inherit;opacity:.5">${t.label}</button>`).join("")}</div>` : "";
 
   // Body
   let bodyHTML = "";
-  if (isConcurrent) {
+  if (layout.layoutMode === "rooms") {
+    bodyHTML = agendaRoomsHTML(sorted, speakers, sTypes, tags, c, br, features, `font-family:${c.fontDisplay};font-size:${fsT};font-weight:700;color:${c.text};margin-bottom:${secGap};padding-bottom:8px;border-bottom:1px solid ${c.border}`);
+  } else if (isConcurrent) {
     const gridGap = layout.density === "compact" ? "8px" : layout.density === "spacious" ? "16px" : "12px";
     const slots = [...new Set(sorted.map((s) => s.date + "|" + s.startTime))].sort();
     bodyHTML = slots.map((slot) => {
@@ -251,7 +256,7 @@ function genAgendaHTML(sessions, speakers, event, colors, layout, features, sTyp
     }).join("");
   }
 
-  const fUrl = "https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Syne:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Source+Sans+3:wght@300;400;500;600;700&family=Bebas+Neue&family=JetBrains+Mono:wght@400;500;600&family=Nunito:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Crimson+Pro:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700;800&display=swap";
+  const fUrl = "https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700&family=Syne:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Source+Sans+3:wght@300;400;500;600;700&family=Bebas+Neue&family=JetBrains+Mono:wght@400;500;600&family=Nunito:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Crimson+Pro:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700;800&display=swap";
 
   const eventDate = event.date ? new Date(event.date + "T12:00:00").toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }) : "";
 

@@ -1,6 +1,7 @@
 "use client";
 import { useState, useRef, useMemo, useCallback, useEffect } from "react";
 import { createClient } from "@supabase/supabase-js";
+import { agendaRoomsHTML } from "@/lib/agendaRooms";
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const fmt12 = (t) => { if (!t) return ''; const [h, m] = t.split(':'); const hr = parseInt(h); if (isNaN(hr)) return t; const ampm = hr >= 12 ? 'PM' : 'AM'; const h12 = hr === 0 ? 12 : hr > 12 ? hr - 12 : hr; return h12 + ':' + m + ' ' + ampm; };
@@ -240,11 +241,13 @@ const SEED_ATTENDEES = [
   {id:"a5",name:"Alex Rivera",email:"alex@creative.co",ticket:"Student",checkedIn:false,phone:""},
 ];
 const SEED_EVENT = {name:"TechForward Summit 2026",date:"2026-03-15",endDate:"2026-03-15",location:"Austin Convention Center, TX",description:"Annual conference exploring AI, quantum computing, and sustainable tech."};
-const DEFAULT_COLORS = {bg:"#0B0B14",surface:"#14142B",surface2:"#1E1E3F",border:"#2D2D5E",text:"#E8E8F0",textDim:"#9090B8",accent:"#00BE99",accent2:"#7B2CBF",fontBody:"'Plus Jakarta Sans',sans-serif",fontDisplay:"'Syne',sans-serif"};
-const DEFAULT_LAYOUT = {layoutMode:'linear',cardStyle:'elevated',borderRadius:'round',density:'normal',headerAlign:'left',maxWidth:'900px',padding:'32px',maxColumns:3};
-const DEFAULT_FEATURES = {showHeader:true,showFooter:true,showDescription:true,showSpeakers:true,showType:true,showTrack:true,showRoom:true,showDateHeaders:true,showEventDesc:true,accentBorder:true,enablePopouts:false,enableSignups:false,showSearch:true,showSort:true,showTagFilter:true,footerText:'Powered by Eventide'};
+const DEFAULT_COLORS = {bg:"#FFFFFF",surface:"#FFFFFF",surface2:"#F4F4F5",border:"#E4E4E7",text:"#09090B",textDim:"#52525B",accent:"#18181B",accent2:"#2563EB",fontBody:"'Geist',sans-serif",fontDisplay:"'Geist',sans-serif"};
+const DEFAULT_LAYOUT = {layoutMode:'linear',cardStyle:'minimal',borderRadius:'soft',density:'normal',headerAlign:'left',maxWidth:'900px',padding:'32px',maxColumns:3};
+const DEFAULT_FEATURES = {showHeader:true,showFooter:true,showDescription:true,showSpeakers:true,showType:true,showTrack:true,showRoom:true,showDateHeaders:true,showEventDesc:true,accentBorder:false,enablePopouts:false,enableSignups:false,showSearch:true,showSort:true,showTagFilter:true,footerText:'Powered by Eventide'};
 
 const COLOR_PRESETS = {
+  eventide:{bg:"#FFFFFF",surface:"#FFFFFF",surface2:"#F4F4F5",border:"#E4E4E7",text:"#09090B",textDim:"#52525B",accent:"#18181B",accent2:"#2563EB"},
+  night:{bg:"#0A0A0B",surface:"#111113",surface2:"#1C1C1F",border:"#26262A",text:"#F4F4F5",textDim:"#A1A1AA",accent:"#F4F4F5",accent2:"#60A5FA"},
   midnight:{bg:"#0B0B14",surface:"#14142B",surface2:"#1E1E3F",border:"#2D2D5E",text:"#E8E8F0",textDim:"#9090B8",accent:"#00BE99",accent2:"#7B2CBF"},
   clean:{bg:"#FAFAF9",surface:"#FFFFFF",surface2:"#F5F5F0",border:"#E8E5DE",text:"#1A1A1A",textDim:"#737373",accent:"#00BE99",accent2:"#0096C7"},
   forest:{bg:"#0F1A0F",surface:"#1A2E1A",surface2:"#234023",border:"#2D5A2D",text:"#E0F0E0",textDim:"#8BB88B",accent:"#4ADE80",accent2:"#FCD34D"},
@@ -299,83 +302,164 @@ const I={
 };
 
 const CSS = `
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700&family=Playfair+Display:wght@500;600;700;800&family=Outfit:wght@300;400;500;600;700&family=Syne:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Source+Sans+3:wght@300;400;500;600;700&family=Bebas+Neue&family=JetBrains+Mono:wght@400;500;600&family=Nunito:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Crimson+Pro:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap');
 *{margin:0;padding:0;box-sizing:border-box}
-:root{--bg:#060610;--s1:#0D0D1A;--s2:#151525;--s3:#1E1E32;--b1:#1C1C35;--b2:#2A2A4A;--t1:#F0F0F8;--t2:#A0A0BC;--t3:#5A5A74;--acc:#00BE99;--acc2:#7B2CBF;--acc3:#0096C7;--ok:#2DC653;--err:#EF233C;--r:10px;--rs:8px;--rl:14px;--font:'Plus Jakarta Sans',sans-serif;--fontD:'Syne',sans-serif}
-body{font-family:var(--font);background:var(--bg);color:var(--t1);-webkit-font-smoothing:antialiased}
-.login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg);padding:20px}
-.login-card{background:var(--s1);border:1px solid var(--b1);border-radius:var(--rl);padding:40px;width:420px;max-width:100%;box-shadow:0 24px 48px rgba(0,0,0,.4)}
-.login-brand{font-family:var(--fontD);font-size:28px;font-weight:700;text-align:center;margin-bottom:4px;background:linear-gradient(135deg,var(--acc),#00E5B8);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
-.login-sub{text-align:center;color:var(--t3);font-size:12px;letter-spacing:2px;text-transform:uppercase;margin-bottom:28px}
-.login-err{background:rgba(239,35,60,.1);border:1px solid rgba(239,35,60,.3);border-radius:var(--rs);padding:8px 12px;font-size:12px;color:var(--err);margin-bottom:14px}
+:root{--bg:#FFFFFF;--s1:#FFFFFF;--s2:#F4F4F5;--s3:#E4E4E7;--side:#FAFAFA;--b1:#E4E4E7;--b2:#D4D4D8;--t1:#09090B;--t2:#52525B;--t3:#6B6B74;--acc:#18181B;--acc-fg:#FFFFFF;--acc2:#7B2CBF;--acc3:#0096C7;--ok:#15803D;--warn:#B45309;--err:#DC2626;--focus:#2563EB;--r:8px;--rs:6px;--rl:10px;--font:'Geist',ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;--fontD:'Geist',ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;--mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;--hover:#EFEFF1;--active:#EBEBEE;--row:#FAFAFA;--acc-hover:#3F3F46;--acc-soft:rgba(9,9,11,.06);--sel:#DBEAFE;--err-bg:#FEF2F2;--err-bd:#FECACA;--err-fg:#B91C1C;--ring:rgba(37,99,235,.15);--ph:#8A8A93;--shadow:rgba(9,9,11,.08);--overlay:rgba(9,9,11,.4);--mark:#09090B;--mark-fg:#FFFFFF}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0A0A0B;--s1:#111113;--s2:#1C1C1F;--s3:#2A2A2E;--side:#0E0E10;--b1:#26262A;--b2:#36363B;--t1:#F4F4F5;--t2:#A1A1AA;--t3:#8D8D96;--acc:#F4F4F5;--acc-fg:#09090B;--ok:#4ADE80;--warn:#FBBF24;--err:#F87171;--focus:#60A5FA;--hover:#1A1A1D;--active:#222226;--row:#151518;--acc-hover:#D4D4D8;--acc-soft:rgba(255,255,255,.08);--sel:#1E3A8A;--err-bg:#2A1214;--err-bd:#5B1D22;--err-fg:#FCA5A5;--ring:rgba(96,165,250,.25);--ph:#71717A;--shadow:rgba(0,0,0,.5);--overlay:rgba(0,0,0,.6);--mark:#F4F4F5;--mark-fg:#09090B;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0A0A0B;--s1:#111113;--s2:#1C1C1F;--s3:#2A2A2E;--side:#0E0E10;--b1:#26262A;--b2:#36363B;--t1:#F4F4F5;--t2:#A1A1AA;--t3:#8D8D96;--acc:#F4F4F5;--acc-fg:#09090B;--ok:#4ADE80;--warn:#FBBF24;--err:#F87171;--focus:#60A5FA;--hover:#1A1A1D;--active:#222226;--row:#151518;--acc-hover:#D4D4D8;--acc-soft:rgba(255,255,255,.08);--sel:#1E3A8A;--err-bg:#2A1214;--err-bd:#5B1D22;--err-fg:#FCA5A5;--ring:rgba(96,165,250,.25);--ph:#71717A;--shadow:rgba(0,0,0,.5);--overlay:rgba(0,0,0,.6);--mark:#F4F4F5;--mark-fg:#09090B;color-scheme:dark}
+
+body{font-family:var(--font);font-size:14px;line-height:1.5;background:var(--bg);color:var(--t1);-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums;caret-color:var(--focus)}
+::selection{background:var(--sel);color:var(--t1)}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:4px}
+*{scrollbar-width:thin;scrollbar-color:var(--b2) transparent}
+.login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--side);padding:24px 16px}
+.login-shell{width:100%;max-width:880px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:var(--s1);border:1px solid var(--b1);border-radius:12px;overflow:hidden;box-shadow:0 1px 2px var(--shadow),0 12px 32px var(--shadow)}
+.login-card{padding:40px;min-width:0}
+.login-side{padding:40px;background:var(--side);border-left:1px solid var(--b1);min-width:0;display:flex;flex-direction:column;gap:16px}
+.login-brand{font-size:20px;font-weight:600;letter-spacing:-.02em;display:flex;align-items:center;gap:10px;margin-bottom:28px}
+.login-mark{width:28px;height:28px;border-radius:7px;background:var(--mark);color:var(--mark-fg);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600}
+.login-sub{font-size:24px;font-weight:600;letter-spacing:-.02em;margin-bottom:6px}
+.login-lede{color:var(--t2);font-size:14px;margin-bottom:24px}
+.login-err{background:var(--err-bg);border:1px solid var(--err-bd);border-radius:var(--rs);padding:10px 12px;font-size:13px;color:var(--err-fg);margin-bottom:16px}
+.login-alt{text-align:center;margin-top:16px;font-size:13px;color:var(--t2)}
+.login-alt button{background:none;border:none;font:inherit;color:var(--t1);font-weight:500;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.demo-h{font-size:14px;font-weight:600}
+.demo-note{font-size:13px;color:var(--t2)}
+.demo-list{display:flex;flex-direction:column;border:1px solid var(--b1);border-radius:var(--r);background:var(--s1);overflow:hidden}
+.demo-row{display:flex;align-items:center;gap:12px;padding:12px 14px;border:none;border-bottom:1px solid var(--b1);background:none;font:inherit;text-align:left;cursor:pointer;color:var(--t1);width:100%}
+.demo-row:last-child{border-bottom:none}.demo-row:hover{background:var(--s2)}
+.demo-row .dr-role{font-weight:500;font-size:13px;min-width:64px}
+.demo-row .dr-cred{flex:1;min-width:0;font-family:var(--mono);font-size:12px;color:var(--t2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.demo-row .dr-go{font-size:12px;color:var(--t2)}
 .app{display:flex;height:100vh;overflow:hidden}
-.sb{width:230px;min-width:230px;background:var(--s1);border-right:1px solid var(--b1);display:flex;flex-direction:column;padding:20px 0;overflow-y:auto;flex-shrink:0;transition:transform .25s ease}.sb::-webkit-scrollbar{width:0}
-.sb-brand{padding:0 20px 24px;font-family:var(--fontD);font-size:20px;font-weight:700;background:linear-gradient(135deg,var(--acc),#00E5B8);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
-.sb-brand small{display:block;font-family:var(--font);font-size:10px;letter-spacing:2.5px;text-transform:uppercase;-webkit-text-fill-color:var(--t3);margin-top:3px;font-weight:500}
-.sb-sec{padding:0 10px;margin-bottom:1px}.sb-sl{font-size:9px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:2px;padding:14px 12px 5px}
+.sb{width:240px;min-width:240px;background:var(--side);border-right:1px solid var(--b1);display:flex;flex-direction:column;padding:16px 0;overflow-y:auto;flex-shrink:0;transition:transform .2s ease}.sb::-webkit-scrollbar{width:0}
+.sb-brand{padding:0 20px 16px;font-size:16px;font-weight:600;letter-spacing:-.02em;display:flex;align-items:center;gap:8px}
+.sb-brand small{display:block;font-size:11px;color:var(--t3);margin-top:2px;font-weight:500}
+.sb-sec{padding:0 10px;margin-bottom:1px}.sb-sl{font-size:12px;font-weight:500;color:var(--t3);padding:14px 10px 4px}
 .sb-footer{margin-top:auto;padding:12px 16px;border-top:1px solid var(--b1)}
-.ni{display:flex;align-items:center;gap:10px;padding:9px 12px;cursor:pointer;color:var(--t2);font-size:13px;font-weight:500;border-radius:var(--rs);transition:all .15s;margin-bottom:1px}
-.ni:hover{color:var(--t1);background:var(--s2)}.ni.act{color:var(--t1);background:rgba(0,190,153,.08);box-shadow:inset 3px 0 0 var(--acc)}
-.ni .badge{margin-left:auto;background:var(--s3);color:var(--t2);font-size:10px;font-weight:700;padding:2px 7px;border-radius:10px;min-width:22px;text-align:center}.ni.act .badge{background:var(--acc);color:#fff}
-.mn{flex:1;overflow-y:auto;padding:28px 36px;background:var(--bg)}.mn::-webkit-scrollbar{width:5px}.mn::-webkit-scrollbar-thumb{background:var(--s3);border-radius:3px}
-.ph{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:24px;gap:16px;flex-wrap:wrap}
-.pt{font-family:var(--fontD);font-size:26px;font-weight:700;letter-spacing:-.5px}.ps{color:var(--t2);font-size:13px;margin-top:3px}
-.btn{display:inline-flex;align-items:center;gap:7px;padding:8px 16px;border-radius:var(--rs);border:none;font-family:var(--font);font-size:12px;font-weight:600;cursor:pointer;transition:all .15s;white-space:nowrap}
-.btn-p{background:var(--acc);color:#fff}.btn-p:hover{background:#00A886;transform:translateY(-1px);box-shadow:0 4px 16px rgba(0,190,153,.3)}
-.btn-s{background:var(--s2);color:var(--t1);border:1px solid var(--b1)}.btn-s:hover{background:var(--s3);border-color:var(--b2)}
-.btn-g{background:transparent;color:var(--t2);padding:6px 8px}.btn-g:hover{color:var(--t1);background:var(--s2)}
-.btn-d{background:var(--err);color:#fff}.btn-sm{padding:5px 10px;font-size:11px}
-.card{background:var(--s1);border:1px solid var(--b1);border-radius:var(--rl);padding:20px;transition:all .2s}.card:hover{border-color:var(--b2)}
+.ni{display:flex;align-items:center;gap:10px;padding:6px 10px;cursor:pointer;color:var(--t2);font-size:14px;font-weight:450;border-radius:var(--rs);transition:background .15s,color .15s;margin-bottom:1px}
+.ni svg{width:16px;height:16px;flex-shrink:0}
+.ni:hover{color:var(--t1);background:var(--hover)}.ni.act{color:var(--t1);background:var(--active);font-weight:500}
+.ni .badge{margin-left:auto;color:var(--t3);font-size:12px;font-weight:500;min-width:20px;text-align:right}.ni.act .badge{color:var(--t2)}
+.mn{flex:1;min-width:0;overflow-y:auto;padding:32px 40px 48px;background:var(--bg)}
+.ph{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:24px;gap:16px;flex-wrap:wrap}
+.pt{font-size:24px;font-weight:600;letter-spacing:-.02em;line-height:1.25}.ps{color:var(--t2);font-size:14px;margin-top:4px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;border-radius:var(--rs);border:1px solid transparent;font-family:var(--font);font-size:13px;font-weight:500;cursor:pointer;transition:background .15s,border-color .15s,color .15s;white-space:nowrap;line-height:1}
+.btn svg{width:15px;height:15px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn-p{background:var(--acc);color:var(--acc-fg)}.btn-p:hover:not(:disabled){background:var(--acc-hover)}
+.btn-s{background:var(--s1);color:var(--t1);border-color:var(--b2)}.btn-s:hover:not(:disabled){background:var(--s2)}
+.btn-g{background:transparent;color:var(--t2);padding:0 8px}.btn-g:hover:not(:disabled){color:var(--t1);background:var(--s2)}
+.btn-d{background:var(--err);color:#fff}.btn-d:hover:not(:disabled){filter:brightness(.92)}
+.btn-sm{height:28px;padding:0 10px;font-size:12px}.btn-g.btn-sm{padding:0 7px}
+.card{background:var(--s1);border:1px solid var(--b1);border-radius:var(--rl);padding:20px}
 .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
-.fg{margin-bottom:14px}.fl{display:block;font-size:11px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px}
-.fi,.fsel,.fta{width:100%;padding:9px 12px;background:var(--s2);border:1px solid var(--b1);border-radius:var(--rs);color:var(--t1);font-family:var(--font);font-size:13px;outline:none;transition:border .2s}
-.fi:focus,.fsel:focus,.fta:focus{border-color:var(--acc)}.fta{min-height:70px;resize:vertical}.fsel{cursor:pointer}
-.frow{display:flex;gap:10px}.frow>*{flex:1}
+.fg{margin-bottom:16px}.fl{display:block;font-size:13px;font-weight:500;color:var(--t1);margin-bottom:6px}
+.fi,.fsel,.fta{width:100%;height:36px;padding:0 12px;background:var(--s1);border:1px solid var(--b2);border-radius:var(--rs);color:var(--t1);font-family:var(--font);font-size:14px;outline:none;transition:border-color .15s,box-shadow .15s}
+.fi::placeholder,.fta::placeholder{color:var(--ph)}
+.fi:focus,.fsel:focus,.fta:focus{border-color:var(--focus);box-shadow:0 0 0 3px var(--ring)}.fta{height:auto;min-height:80px;padding:8px 12px;resize:vertical}.fsel{cursor:pointer}
+.frow{display:flex;gap:12px}.frow>*{flex:1;min-width:0}
 .factions{display:flex;gap:8px;justify-content:flex-end;margin-top:20px;padding-top:16px;border-top:1px solid var(--b1)}
-.mo{position:fixed;inset:0;background:rgba(0,0,0,.65);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;z-index:100;animation:fadeIn .15s;padding:16px}
-.moc{background:var(--s1);border:1px solid var(--b1);border-radius:var(--rl);width:560px;max-width:100%;max-height:88vh;overflow-y:auto;box-shadow:0 24px 48px rgba(0,0,0,.5);animation:slideUp .25s cubic-bezier(.16,1,.3,1)}
-.moc::-webkit-scrollbar{width:4px}.moc::-webkit-scrollbar-thumb{background:var(--s3);border-radius:2px}
-.moh{display:flex;align-items:center;justify-content:space-between;padding:20px 24px 0}.mot{font-family:var(--fontD);font-size:18px;font-weight:700}.mob{padding:16px 24px 24px}
-@keyframes fadeIn{from{opacity:0}to{opacity:1}}@keyframes slideUp{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:none}}
+.mo{position:fixed;inset:0;background:var(--overlay);display:flex;align-items:center;justify-content:center;z-index:100;animation:fadeIn .15s;padding:16px}
+.moc{background:var(--s1);border:1px solid var(--b1);border-radius:12px;width:560px;max-width:100%;max-height:88vh;overflow-y:auto;box-shadow:0 16px 48px var(--shadow);animation:slideUp .2s cubic-bezier(.16,1,.3,1)}
+.moh{display:flex;align-items:center;justify-content:space-between;padding:20px 24px 0}.mot{font-size:16px;font-weight:600}.mob{padding:16px 24px 24px}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}@keyframes slideUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .lc{background:var(--s1);border:1px solid var(--b1);border-radius:var(--rl);overflow:hidden}
 .lh{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--b1)}.lht{font-weight:600;font-size:14px}
-.li{border-bottom:1px solid var(--b1);transition:background .12s}.li:last-child{border-bottom:none}.li:hover{background:var(--s2)}
+.li{border-bottom:1px solid var(--b1);transition:background .12s}.li:last-child{border-bottom:none}.li:hover{background:var(--row)}
 .pc{display:flex;align-items:center;gap:14px;padding:12px 18px}
-.pav{width:42px;height:42px;min-width:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#fff;overflow:hidden;flex-shrink:0}
-.pi{flex:1;min-width:0}.pn{font-weight:600;font-size:13px;display:flex;align-items:center;gap:8px}.pd{color:var(--t2);font-size:11px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pa{display:flex;gap:3px;opacity:0;transition:opacity .15s}.pc:hover .pa{opacity:1}
-.tag{display:inline-flex;align-items:center;font-size:10px;font-weight:700;padding:3px 9px;border-radius:20px;text-transform:uppercase;letter-spacing:.4px}
-.sbar{display:flex;align-items:center;gap:7px;background:var(--s2);border:1px solid var(--b1);border-radius:var(--rs);padding:7px 12px;color:var(--t2);max-width:240px;width:100%}
-.sbar input{background:none;border:none;color:var(--t1);font-family:var(--font);font-size:12px;outline:none;width:100%}.sbar input::placeholder{color:var(--t3)}
+.pav{width:42px;height:42px;min-width:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px;color:#fff;overflow:hidden;flex-shrink:0}
+.pi{flex:1;min-width:0}.pn{font-weight:500;font-size:14px;display:flex;align-items:center;gap:8px}.pd{color:var(--t2);font-size:13px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pa{display:flex;gap:2px;opacity:0;transition:opacity .15s}.pc:hover .pa,.pc:focus-within .pa{opacity:1}
+.tag{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;padding:1px 8px 1px 7px;border-radius:999px;border:1px solid var(--b1);background:var(--s1);color:var(--t2);white-space:nowrap;line-height:20px}
+.tag i{width:7px;height:7px;border-radius:50%;flex-shrink:0;display:block}
+.sbar{display:flex;align-items:center;gap:8px;background:var(--s1);border:1px solid var(--b2);border-radius:var(--rs);height:32px;padding:0 10px;color:var(--t3);flex:0 1 260px;min-width:0}
+.sbar:focus-within{border-color:var(--focus);box-shadow:0 0 0 3px var(--ring)}
+.sbar input{background:none;border:none;color:var(--t1);font-family:var(--font);font-size:13px;outline:none;width:100%}.sbar input::placeholder{color:var(--ph)}
 .sgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:28px}
 .sc{background:var(--s1);border:1px solid var(--b1);border-radius:var(--r);padding:16px 18px;min-width:0}
-.sl{font-size:10px;color:var(--t3);text-transform:uppercase;letter-spacing:1.2px;font-weight:700}.sv{font-family:var(--font);font-size:30px;font-weight:800;margin-top:6px;letter-spacing:-.5px;line-height:1.2;font-variant-numeric:tabular-nums}.ss2{font-size:11px;color:var(--t2);margin-top:3px}
-.photo-up{width:80px;height:80px;border-radius:50%;border:2px dashed var(--b2);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .2s;overflow:hidden;background:var(--s2);flex-shrink:0}.photo-up:hover{border-color:var(--acc)}.photo-up img{width:100%;height:100%;object-fit:cover}
-.tabs{display:flex;gap:2px;background:var(--s2);border-radius:var(--rs);padding:3px;width:fit-content}
-.tab{padding:6px 14px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;color:var(--t2);transition:all .15s;display:flex;align-items:center;gap:5px}.tab:hover{color:var(--t1)}.tab.act{background:var(--acc);color:#fff;box-shadow:0 2px 8px rgba(0,190,153,.25)}
+.sl{font-size:13px;color:var(--t2);font-weight:500}.sv{font-size:24px;font-weight:600;margin-top:4px;letter-spacing:-.02em;line-height:1.2}.ss2{font-size:13px;color:var(--t2);margin-top:2px}
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:1px solid var(--b1);border-radius:var(--rl);margin-bottom:24px;background:var(--s1)}
+.stat{padding:16px 20px;border-left:1px solid var(--b1);min-width:0}.stat:first-child{border-left:none}
+.stat .sv{font-size:22px}
+.photo-up{width:80px;height:80px;border-radius:50%;border:1px dashed var(--b2);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:border-color .15s;overflow:hidden;background:var(--s2);flex-shrink:0;color:var(--t3)}.photo-up:hover{border-color:var(--t2)}.photo-up img{width:100%;height:100%;object-fit:cover}
+.tabs{display:flex;gap:2px;background:var(--s2);border-radius:8px;padding:3px;width:fit-content;max-width:100%;overflow-x:auto}
+.tab{padding:0 12px;height:28px;border-radius:6px;font-size:13px;font-weight:500;cursor:pointer;color:var(--t2);transition:background .15s,color .15s;display:flex;align-items:center;gap:6px;white-space:nowrap;border:none;background:none;font-family:var(--font)}.tab svg{width:14px;height:14px}.tab:hover{color:var(--t1)}.tab.act{background:var(--s1);color:var(--t1);box-shadow:0 1px 2px var(--shadow),0 0 0 1px var(--b1)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.chip{height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--b1);background:var(--s1);color:var(--t2);font-family:var(--font);font-size:12px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.chip:hover{border-color:var(--b2);color:var(--t1)}.chip.on{background:var(--acc);border-color:var(--acc);color:var(--acc-fg)}
+.chip i{width:7px;height:7px;border-radius:50%;display:block}
 .cpicker{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-.cdot{width:28px;height:28px;border-radius:50%;cursor:pointer;transition:all .15s;border:2px solid transparent}.cdot:hover{transform:scale(1.15)}.cdot.sel{border-color:#fff;box-shadow:0 0 0 2px var(--bg)}
-.tl-time{font-size:12px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;display:flex;align-items:center;gap:8px}.tl-time::after{content:'';flex:1;height:1px;background:var(--b1)}
-.toggle{width:40px;height:22px;border-radius:11px;background:var(--s3);cursor:pointer;position:relative;transition:background .2s;flex-shrink:0}.toggle.on{background:var(--acc)}.toggle::after{content:'';position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .2s}.toggle.on::after{transform:translateX(18px)}
+.cdot{width:28px;height:28px;border-radius:50%;cursor:pointer;transition:transform .15s;border:2px solid transparent}.cdot:hover{transform:scale(1.1)}.cdot.sel{border-color:var(--s1);box-shadow:0 0 0 2px var(--t1)}
+.tl-time{font-size:13px;font-weight:600;color:var(--t1);margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.toggle{width:36px;height:20px;border-radius:10px;background:var(--s3);cursor:pointer;position:relative;transition:background .15s;flex-shrink:0}.toggle.on{background:var(--acc)}.toggle::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--s1);box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .15s}.toggle.on::after{transform:translateX(16px)}
 .af{border:1px solid var(--b1);border-radius:var(--rl);overflow:hidden;overflow-x:auto;background:var(--s2);height:calc(100vh - 160px)}.af iframe{border:none;width:100%;min-width:300px;height:100%}
-.save-toast{position:fixed;bottom:20px;right:20px;background:var(--ok);color:#fff;padding:10px 20px;border-radius:var(--rs);font-size:13px;font-weight:600;z-index:200;animation:slideUp .3s;box-shadow:0 4px 16px rgba(0,0,0,.3)}
-.role-badge{font-size:9px;font-weight:700;padding:2px 6px;border-radius:4px;text-transform:uppercase;letter-spacing:.5px}
-.mobile-header{display:none;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--s1);border-bottom:1px solid var(--b1);position:sticky;top:0;z-index:50}
-.sb-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:59}
-.social-pill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:16px;font-size:10px;font-weight:600;text-decoration:none;transition:all .15s;border:1px solid var(--b1);color:var(--t2)}.social-pill:hover{border-color:var(--acc);color:var(--t1)}
+.save-toast{position:fixed;bottom:20px;right:20px;background:var(--acc);color:var(--acc-fg);padding:10px 16px;border-radius:var(--r);font-size:13px;font-weight:500;z-index:200;animation:slideUp .2s;box-shadow:0 8px 24px var(--shadow);display:flex;align-items:center;gap:8px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.role-badge{font-size:12px;font-weight:500;color:var(--t2);text-transform:capitalize}
+.mobile-header{display:none;align-items:center;justify-content:space-between;padding:10px 16px;background:var(--s1);border-bottom:1px solid var(--b1);position:sticky;top:0;z-index:50}
+.sb-overlay{display:none;position:fixed;inset:0;background:var(--overlay);z-index:59}
+.social-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:500;text-decoration:none;transition:border-color .15s,color .15s;border:1px solid var(--b1);color:var(--t2)}.social-pill:hover{border-color:var(--b2);color:var(--t1)}
+.panel{background:var(--s1);border:1px solid var(--b1);border-radius:var(--rl);min-width:0;overflow:hidden}
+.panel-h{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid var(--b1)}
+.panel-t{font-size:14px;font-weight:600}.panel-m{font-size:13px;color:var(--t2)}
+.panel-empty{padding:28px 18px;text-align:center;color:var(--t2);font-size:13px}
+.rows>*{border-bottom:1px solid var(--b1)}.rows>*:last-child{border-bottom:none}
+.bar{height:6px;border-radius:3px;background:var(--s2);overflow:hidden}.bar>i{display:block;height:100%;border-radius:3px}
+.dash-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;align-items:start}
+.rt{position:relative}
+.rt-scroll{overflow-x:auto}
+.rt-inner{min-width:860px;padding:4px 18px 16px}
+.rt-axis{display:grid;grid-template-columns:132px 1fr;height:28px;align-items:end}
+.rt-ticks{position:relative;height:100%}
+.rt-tick{position:absolute;bottom:4px;transform:translateX(-50%);font-size:12px;color:var(--t3);white-space:nowrap}
+.rt-row{display:grid;grid-template-columns:132px 1fr;min-height:62px;border-top:1px solid var(--b1)}
+.rt-room{display:flex;align-items:center;font-size:13px;font-weight:500;padding-right:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rt-lane{position:relative;background-image:linear-gradient(to right,var(--b1) 1px,transparent 1px);background-size:var(--hour) 100%}
+.rt-blk{position:absolute;top:6px;bottom:6px;border-radius:6px;padding:5px 8px;font-size:12px;line-height:1.3;overflow:hidden;border:1px solid;cursor:default;text-align:left;font-family:var(--font);color:var(--t1);min-width:0}
+.rt-blk b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-weight:500;overflow:hidden}
+.rt-blk span{display:block;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+button.rt-blk{cursor:pointer}button.rt-blk:hover{filter:brightness(.97)}
+.rt-blk.live{box-shadow:0 0 0 2px var(--s1),0 0 0 3px var(--t1)}
+.rt-now{position:absolute;top:0;bottom:0;width:2px;background:var(--err);z-index:2;pointer-events:none}
+.rt-now em{position:absolute;top:-22px;left:50%;transform:translateX(-50%);font-style:normal;font-size:11px;font-weight:600;color:#fff;background:var(--err);padding:1px 6px;border-radius:4px;white-space:nowrap}
+.rt-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--t2)}
+.rt-legend span{display:inline-flex;align-items:center;gap:6px}.rt-legend i{width:10px;height:10px;border-radius:3px;display:block}
+.srow{display:grid;grid-template-columns:92px minmax(0,1fr) auto;gap:16px;align-items:center;padding:12px 16px;cursor:pointer;transition:background .12s}
+.srow:hover{background:var(--row)}
+.srow-time{font-size:13px;font-weight:500}.srow-time small{display:block;font-size:12px;color:var(--t3);font-weight:400}
+.srow-title{font-size:14px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srow-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;font-size:13px;color:var(--t2)}
+.srow-acts{display:flex;gap:2px}
 @media(max-width:900px){
   .mobile-header{display:flex}
   .sb-overlay.open{display:block}
-  .sb{position:fixed;top:0;left:0;bottom:0;z-index:60;transform:translateX(-100%);width:260px;min-width:260px}
+  .app{height:auto;min-height:calc(100vh - 53px)}
+  .sb{position:fixed;top:0;left:0;bottom:0;z-index:60;transform:translateX(-100%);width:264px;min-width:264px}
   .sb.open{transform:translateX(0)}
   .sgrid{grid-template-columns:repeat(2,1fr)}.cgrid{grid-template-columns:1fr}
-  .mn{padding:16px;padding-top:0}
-  .ph{flex-direction:column}
+  .mn{padding:20px 16px 40px;overflow:visible}
+  .ph{align-items:flex-start}
+  .dash-grid{grid-template-columns:1fr}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stat{border-left:none;border-top:1px solid var(--b1)}.stat:nth-child(-n+2){border-top:none}.stat:nth-child(even){border-left:1px solid var(--b1)}
+  .login-shell{grid-template-columns:1fr}.login-side{border-left:none;border-top:1px solid var(--b1)}
+  .login-card,.login-side{padding:28px 20px}
 }
-@media(max-width:600px){.sgrid{grid-template-columns:1fr}.frow{flex-direction:column}}
+@media(max-width:600px){.sgrid{grid-template-columns:1fr}.frow{flex-direction:column}
+  .srow{grid-template-columns:64px minmax(0,1fr);gap:12px}.srow-acts{grid-column:2;justify-content:flex-start;margin-left:-8px}
+  .srow-title{white-space:normal}}
 `;
 
 // ═══ LOGIN ═══
+const THEME_ICONS={system:<svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>,light:<svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>,dark:<svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>};
+function useTheme(){const[theme,setTheme]=useState('system');
+  useEffect(()=>{try{const t=localStorage.getItem('eventide_theme');if(t==='light'||t==='dark')setTheme(t)}catch(e){}},[]);
+  useEffect(()=>{const r=document.documentElement;if(theme==='system')delete r.dataset.theme;else r.dataset.theme=theme;try{localStorage.setItem('eventide_theme',theme)}catch(e){}},[theme]);
+  return[theme,setTheme]}
+function ThemeToggle({theme,setTheme}){return <div className="tabs" role="radiogroup" aria-label="Theme" style={{width:'100%'}}>{[['system','System'],['light','Light'],['dark','Dark']].map(([k,l])=><button key={k} type="button" role="radio" aria-checked={theme===k} className={`tab${theme===k?' act':''}`} style={{flex:1,justifyContent:'center',height:26}} onClick={()=>setTheme(k)} title={l}>{THEME_ICONS[k]}<span className="sr-only">{l}</span></button>)}</div>}
+function Brand({size=16}){return <span style={{display:'inline-flex',alignItems:'center',gap:8,fontWeight:600,fontSize:size,letterSpacing:'-.02em'}}><span className="login-mark" aria-hidden="true" style={{width:size+8,height:size+8,fontSize:size-3,borderRadius:6}}>E</span>Eventide</span>}
+
 function LoginScreen({accountsList, onLogin, onRegister}) {
   const [mode,setMode]=useState('login');
   const [email,setEmail]=useState('');const [pw,setPw]=useState('');const [err,setErr]=useState('');
@@ -392,43 +476,46 @@ function LoginScreen({accountsList, onLogin, onRegister}) {
     for(const acct of accountsList){if(acct.users.find(x=>x.email===regEmail)){setErr('Email already registered');return;}}
     onRegister({name:regName,email:regEmail,phone:regPhone,password:regPw});
   };
-  if(mode==='register') return <div className="login-wrap"><div className="login-card">
-    <div className="login-brand">Eventide</div><div className="login-sub">Attendee Registration</div>
-    {err&&<div className="login-err">{err}</div>}
-    <div className="fg"><label className="fl">Full Name *</label><input className="fi" value={regName} onChange={e=>setRegName(e.target.value)} placeholder="Jane Smith"/></div>
-    <div className="fg"><label className="fl">Email *</label><input className="fi" type="email" value={regEmail} onChange={e=>setRegEmail(e.target.value)} placeholder="jane@example.com"/></div>
-    <div className="fg"><label className="fl">Phone</label><input className="fi" type="tel" value={regPhone} onChange={e=>setRegPhone(e.target.value)} placeholder="+1 (555) 000-0000"/></div>
-    <div className="fg"><label className="fl">Password *</label><input className="fi" type="password" value={regPw} onChange={e=>setRegPw(e.target.value)} placeholder="Min 6 characters" onKeyDown={e=>e.key==='Enter'&&doRegister()}/></div>
-    <div className="fg"><label className="fl">Confirm Password *</label><input className="fi" type="password" value={regPw2} onChange={e=>setRegPw2(e.target.value)} placeholder="Re-enter password" onKeyDown={e=>e.key==='Enter'&&doRegister()}/></div>
-    <button className="btn btn-p" style={{width:'100%',justifyContent:'center',padding:'11px',marginTop:4}} onClick={doRegister}>Create Account</button>
-    <div style={{textAlign:'center',marginTop:14,fontSize:12,color:'var(--t3)'}}>Already have an account? <span style={{color:'var(--acc)',cursor:'pointer',fontWeight:600}} onClick={()=>{setMode('login');setErr('')}}>Sign in</span></div>
-  </div></div>;
-  return <div className="login-wrap"><div className="login-card">
-    <div className="login-brand">Eventide</div><div className="login-sub">Event Management Platform</div>
-    {err&&<div className="login-err">{err}</div>}
-    <div className="fg"><label className="fl">Email</label><input className="fi" type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="admin@eventide.io" onKeyDown={e=>e.key==='Enter'&&submit()}/></div>
-    <div className="fg"><label className="fl">Password</label><input className="fi" type="password" value={pw} onChange={e=>setPw(e.target.value)} placeholder="Enter password" onKeyDown={e=>e.key==='Enter'&&submit()}/></div>
-    <button className="btn btn-p" style={{width:'100%',justifyContent:'center',padding:'11px',marginTop:4}} onClick={submit}>Sign In</button>
-    <div style={{textAlign:'center',marginTop:14,fontSize:12,color:'var(--t3)'}}>Attending an event? <span style={{color:'var(--acc)',cursor:'pointer',fontWeight:600}} onClick={()=>{setMode('register');setErr('')}}>Register here</span></div>
-    <div style={{marginTop:16,padding:12,background:'var(--s2)',borderRadius:'var(--rs)',fontSize:11,color:'var(--t3)'}}>
-      <div style={{fontWeight:700,marginBottom:4}}>Demo Accounts:</div>
-      <div>Owner: owner@eventide.io / owner123</div>
-      <div>Admin: admin@eventide.io / admin123</div>
-      <div>Speaker: amara@quantumai.io / speaker123</div>
-      <div>Attendee: attendee@eventide.io / attendee123</div>
-    </div>
-  </div></div>;
+  const demos=[['Owner','owner@eventide.io','owner123'],['Admin','admin@eventide.io','admin123'],['Speaker','amara@quantumai.io','speaker123'],['Attendee','attendee@eventide.io','attendee123']];
+  const fillDemo=(e,p)=>{setMode('login');setEmail(e);setPw(p);setErr('')};
+  const brand=<div className="login-brand"><span className="login-mark" aria-hidden="true">E</span>Eventide</div>;
+  const side=<aside className="login-side" aria-labelledby="demo-h">
+    <div><div className="demo-h" id="demo-h">Demo Accounts:</div><div className="demo-note">Choose a role to fill in its sign-in details.</div></div>
+    <div className="demo-list">{demos.map(([r,e,p])=><button key={r} type="button" className="demo-row" onClick={()=>fillDemo(e,p)}>
+      <span className="dr-role">{r}</span><span className="dr-cred">{e} / {p}</span><span className="dr-go" aria-hidden="true">Use</span>
+    </button>)}</div>
+    <div className="demo-note">TechForward Summit 2026 · Austin Convention Center, TX</div>
+  </aside>;
+  if(mode==='register') return <div className="login-wrap"><div className="login-shell"><form className="login-card" onSubmit={e=>{e.preventDefault();doRegister()}} noValidate>
+    {brand}<h1 className="login-sub">Attendee Registration</h1><p className="login-lede">Create an account to browse the agenda and build your schedule.</p>
+    {err&&<div className="login-err" role="alert">{err}</div>}
+    <div className="fg"><label className="fl" htmlFor="reg-name">Full Name *</label><input id="reg-name" className="fi" value={regName} onChange={e=>setRegName(e.target.value)} placeholder="Jane Smith" autoComplete="name"/></div>
+    <div className="fg"><label className="fl" htmlFor="reg-email">Email *</label><input id="reg-email" className="fi" type="email" value={regEmail} onChange={e=>setRegEmail(e.target.value)} placeholder="jane@example.com" autoComplete="email"/></div>
+    <div className="fg"><label className="fl" htmlFor="reg-phone">Phone</label><input id="reg-phone" className="fi" type="tel" value={regPhone} onChange={e=>setRegPhone(e.target.value)} placeholder="+1 (555) 000-0000" autoComplete="tel"/></div>
+    <div className="frow"><div className="fg"><label className="fl" htmlFor="reg-pw">Password *</label><input id="reg-pw" className="fi" type="password" value={regPw} onChange={e=>setRegPw(e.target.value)} placeholder="Min 6 characters" autoComplete="new-password"/></div>
+    <div className="fg"><label className="fl" htmlFor="reg-pw2">Confirm Password *</label><input id="reg-pw2" className="fi" type="password" value={regPw2} onChange={e=>setRegPw2(e.target.value)} placeholder="Re-enter password" autoComplete="new-password"/></div></div>
+    <button type="submit" className="btn btn-p" style={{width:'100%',height:40,marginTop:4}}>Create Account</button>
+    <div className="login-alt">Already have an account? <button type="button" onClick={()=>{setMode('login');setErr('')}}>Sign in</button></div>
+  </form>{side}</div></div>;
+  return <div className="login-wrap"><div className="login-shell"><form className="login-card" onSubmit={e=>{e.preventDefault();submit()}} noValidate>
+    {brand}<h1 className="login-sub">Sign in</h1><p className="login-lede">Event Management Platform</p>
+    {err&&<div className="login-err" role="alert">{err}</div>}
+    <div className="fg"><label className="fl" htmlFor="login-email">Email</label><input id="login-email" className="fi" type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="admin@eventide.io" autoComplete="username"/></div>
+    <div className="fg"><label className="fl" htmlFor="login-pw">Password</label><input id="login-pw" className="fi" type="password" value={pw} onChange={e=>setPw(e.target.value)} placeholder="Enter password" autoComplete="current-password"/></div>
+    <button type="submit" className="btn btn-p" style={{width:'100%',height:40,marginTop:4}}>Sign In</button>
+    <div className="login-alt">Attending an event? <button type="button" onClick={()=>{setMode('register');setErr('')}}>Register here</button></div>
+  </form>{side}</div></div>;
 }
 
 // ═══ SHARED ═══
-function Modal({title,onClose,children,wide}){return <div className="mo" onClick={onClose}><div className="moc" style={wide?{width:740}:{}} onClick={e=>e.stopPropagation()}><div className="moh"><div className="mot">{title}</div><button className="btn btn-g" onClick={onClose}>{I.x}</button></div><div className="mob">{children}</div></div></div>}
+function Modal({title,onClose,children,wide}){useEffect(()=>{const k=e=>{if(e.key==="Escape")onClose()};window.addEventListener("keydown",k);return()=>window.removeEventListener("keydown",k)},[onClose]);return <div className="mo" onClick={onClose}><div className="moc" role="dialog" aria-modal="true" aria-label={title} style={wide?{width:740}:{}} onClick={e=>e.stopPropagation()}><div className="moh"><h2 className="mot">{title}</h2><button className="btn btn-g" aria-label="Close" onClick={onClose} autoFocus>{I.x}</button></div><div className="mob">{children}</div></div></div>}
 function PhotoUpload({photo,onChange}){const ref=useRef();return <div className="photo-up" onClick={()=>ref.current?.click()}><input ref={ref} type="file" accept="image/*" style={{display:'none'}} onChange={e=>{const f=e.target.files?.[0];if(!f)return;const r=new FileReader();r.onload=ev=>onChange(ev.target.result);r.readAsDataURL(f)}}/>{photo?<img src={photo} alt=""/>:I.upload}</div>}
 function Initials({name,color,photo,size=42}){const ini=name?.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase()||'?';if(photo)return <div className="pav" style={{width:size,height:size,minWidth:size}}><img src={photo} alt="" style={{width:'100%',height:'100%',objectFit:'cover',display:'block'}}/></div>;return <div className="pav" style={{width:size,height:size,minWidth:size,background:color||'var(--s3)'}}>{ini}</div>}
-function STag({type,types}){const t=(types||[]).find(x=>x.value===type);if(!t)return null;return <span className="tag" style={{background:`${t.color}22`,color:t.color}}>{t.label}</span>}
-function CTag({tag}){if(!tag)return null;return <span className="tag" style={{background:`${tag.color}22`,color:tag.color}}>{tag.label}</span>}
-function TTag({ticket,ticketTypes}){const tt=(ticketTypes||[]).find(t=>t.label===ticket);const col=tt?.color||'var(--t2)';return <span className="tag" style={{color:col,background:col+'1a'}}>{ticket}</span>}
+function STag({type,types}){const t=(types||[]).find(x=>x.value===type);if(!t)return null;return <span className="tag"><i style={{background:t.color}}/>{t.label}</span>}
+function CTag({tag}){if(!tag)return null;return <span className="tag"><i style={{background:tag.color}}/>{tag.label}</span>}
+function TTag({ticket,ticketTypes}){const tt=(ticketTypes||[]).find(t=>t.label===ticket);const col=tt?.color||'var(--t2)';return <span className="tag"><i style={{background:col}}/>{ticket}</span>}
 function Toggle({val,onChange,label}){return <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'6px 0'}}><span style={{fontSize:12,color:'var(--t2)'}}>{label}</span><div className={`toggle${val?' on':''}`} onClick={()=>onChange(!val)}/></div>}
-function RoleBadge({role}){const m={owner:['#FFD166','rgba(255,209,102,.15)'],admin:['var(--acc)','rgba(0,190,153,.12)'],editor:['var(--acc3)','rgba(0,150,199,.12)'],speaker:['#F77F00','rgba(247,127,0,.12)'],attendee:['#9B59B6','rgba(155,89,182,.12)']};const[c,bg]=m[role]||['var(--t2)','var(--s3)'];return <span className="role-badge" style={{color:c,background:bg}}>{role}</span>}
+function RoleBadge({role}){const m={owner:['#FFD166','rgba(255,209,102,.15)'],admin:['var(--acc)','var(--acc-soft)'],editor:['var(--acc3)','rgba(0,150,199,.12)'],speaker:['#F77F00','rgba(247,127,0,.12)'],attendee:['#9B59B6','rgba(155,89,182,.12)']};return <span className="role-badge">{role}</span>}
 
 // ═══ SPEAKER INFO POPOUT ═══
 function SpeakerPopout({speaker,onClose}){
@@ -564,16 +651,16 @@ function genAgendaHTML(sessions,speakers,event,colors,layout,features,sTypes,tag
         <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">
           <div style="flex:1;min-width:0">
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px">
-              ${features.showType?`<span style="font-size:${fs2};font-weight:700;padding:2px 8px;border-radius:12px;background:${tc}22;color:${tc};text-transform:uppercase;letter-spacing:.5px">${td?.label||s.type}</span>`:''}
+              ${features.showType?`<span style="font-size:${fs2};font-weight:700;padding:2px 8px;border-radius:12px;background:${tc}22;color:color-mix(in srgb, ${tc} 60%, ${c.text});text-transform:uppercase;letter-spacing:.5px">${td?.label||s.type}</span>`:''}
               ${features.showTrack&&s.track?`<span style="font-size:${fs2};color:${c.textDim}">${s.track}</span>`:''}
             </div>
             <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:4px">
-              ${sTags.map(t=>`<span style="font-size:8px;font-weight:700;padding:2px 6px;border-radius:10px;background:${t.color}22;color:${t.color}">${t.label}</span>`).join('')}
-              ${s.breakoutNum>0?`<span style="font-size:8px;font-weight:700;padding:2px 6px;border-radius:10px;background:${c.accent}15;color:${c.accent}">Breakout ${s.breakoutNum}</span>`:''}
+              ${sTags.map(t=>`<span style="font-size:10px;font-weight:600;padding:2px 6px;border-radius:10px;background:${t.color}22;color:color-mix(in srgb, ${t.color} 60%, ${c.text})">${t.label}</span>`).join('')}
+              ${s.breakoutNum>0?`<span style="font-size:10px;font-weight:600;padding:2px 6px;border-radius:10px;background:${c.accent}15;color:${c.accent}">Breakout ${s.breakoutNum}</span>`:''}
             </div>
           </div>
           <div style="text-align:right;flex-shrink:0;white-space:nowrap">
-            <div style="font-size:${fs0};font-weight:600;color:${c.text}">${s.startTime} – ${fmt12(s.endTime)}</div>
+            <div style="font-size:${fs0};font-weight:600;color:${c.text}">${fmt12(s.startTime)} – ${fmt12(s.endTime)}</div>
             ${features.showRoom&&s.room?`<div style="font-size:${fs2};color:${c.textDim};margin-top:2px">${s.room}</div>`:''}
             ${pop?`<div class="s-h" style="font-size:9px;color:${c.accent};margin-top:4px">Click for details</div>`:''}
           </div>
@@ -590,17 +677,17 @@ function genAgendaHTML(sessions,speakers,event,colors,layout,features,sTypes,tag
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:${secGap}">
         <div style="flex:1;min-width:0">
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px">
-            ${features.showType?`<span style="font-size:${fs2};font-weight:700;padding:2px 8px;border-radius:12px;background:${tc}22;color:${tc};text-transform:uppercase;letter-spacing:.5px">${td?.label||s.type}</span>`:''}
+            ${features.showType?`<span style="font-size:${fs2};font-weight:700;padding:2px 8px;border-radius:12px;background:${tc}22;color:color-mix(in srgb, ${tc} 60%, ${c.text});text-transform:uppercase;letter-spacing:.5px">${td?.label||s.type}</span>`:''}
             ${features.showTrack&&s.track?`<span style="font-size:${fs2};color:${c.textDim}">${s.track}</span>`:''}
-            ${sTags.map(t=>`<span style="font-size:8px;font-weight:700;padding:2px 6px;border-radius:10px;background:${t.color}22;color:${t.color}">${t.label}</span>`).join('')}
-            ${s.breakoutNum>0?`<span style="font-size:8px;font-weight:700;padding:2px 6px;border-radius:10px;background:${c.accent}15;color:${c.accent}">Breakout ${s.breakoutNum}</span>`:''}
+            ${sTags.map(t=>`<span style="font-size:10px;font-weight:600;padding:2px 6px;border-radius:10px;background:${t.color}22;color:color-mix(in srgb, ${t.color} 60%, ${c.text})">${t.label}</span>`).join('')}
+            ${s.breakoutNum>0?`<span style="font-size:10px;font-weight:600;padding:2px 6px;border-radius:10px;background:${c.accent}15;color:${c.accent}">Breakout ${s.breakoutNum}</span>`:''}
           </div>
           <div style="font-family:${c.fontDisplay};font-size:${fsT};font-weight:600;color:${c.text};line-height:1.3">${s.title}</div>
           ${collapsed}
           ${!pop&&features.enableSignups?signupBtn:''}
         </div>
         <div style="text-align:right;flex-shrink:0">
-          <div style="font-size:${fs0};font-weight:600;color:${c.text};white-space:nowrap">${s.startTime} – ${fmt12(s.endTime)}</div>
+          <div style="font-size:${fs0};font-weight:600;color:${c.text};white-space:nowrap">${fmt12(s.startTime)} – ${fmt12(s.endTime)}</div>
           ${features.showRoom&&s.room?`<div style="font-size:${fs2};color:${c.textDim};margin-top:2px">${s.room}</div>`:''}
           ${pop?`<div class="s-h" style="font-size:9px;color:${c.accent};margin-top:4px">Click for details</div>`:''}
         </div>
@@ -611,10 +698,12 @@ function genAgendaHTML(sessions,speakers,event,colors,layout,features,sTypes,tag
 
   const searchBar=features.showSearch?`<div style="margin-bottom:${secGap};position:relative"><input id="agenda-search" type="text" placeholder="Search sessions..." oninput="filterAgenda()" style="width:100%;padding:10px 14px 10px 36px;border-radius:${br};border:1px solid ${c.border};background:${c.surface};color:${c.text};font-family:${c.fontBody};font-size:13px;outline:none"/><svg style="position:absolute;top:50%;left:12px;transform:translateY(-50%);opacity:.4;pointer-events:none" width="14" height="14" fill="none" stroke="${c.text}" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg></div>`:'';
   const sortBar=features.showSort?`<div style="display:flex;gap:6px;margin-bottom:${secGap};flex-wrap:wrap">${['time','title','type'].concat(isConcurrent&&hasConcurrent?['breakout']:[]).map(k=>`<button onclick="sortAgenda('${k}')" style="padding:5px 12px;border-radius:${br};border:1px solid ${c.border};background:${c.surface};color:${c.textDim};font-size:11px;font-weight:600;cursor:pointer;font-family:inherit">By ${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div>`:'';
-  const tagFilter=features.showTagFilter&&(tags||[]).length?`<div style="display:flex;gap:6px;margin-bottom:${secGap};flex-wrap:wrap"><button class="tag-btn" onclick="filterByTag('')" style="padding:4px 10px;border-radius:12px;border:1px solid ${c.border};background:${c.surface};color:${c.textDim};font-size:10px;font-weight:700;cursor:pointer;font-family:inherit">All</button>${(tags||[]).map(t=>`<button class="tag-btn" data-tag="${t.label.toLowerCase()}" onclick="filterByTag('${t.label.toLowerCase()}')" style="padding:4px 10px;border-radius:12px;border:1px solid ${t.color}44;background:${t.color}15;color:${t.color};font-size:10px;font-weight:700;cursor:pointer;font-family:inherit;opacity:.5">${t.label}</button>`).join('')}</div>`:'';
+  const tagFilter=features.showTagFilter&&(tags||[]).length?`<div style="display:flex;gap:6px;margin-bottom:${secGap};flex-wrap:wrap"><button class="tag-btn" onclick="filterByTag('')" style="padding:4px 10px;border-radius:12px;border:1px solid ${c.border};background:${c.surface};color:${c.textDim};font-size:10px;font-weight:700;cursor:pointer;font-family:inherit">All</button>${(tags||[]).map(t=>`<button class="tag-btn" data-tag="${t.label.toLowerCase()}" onclick="filterByTag('${t.label.toLowerCase()}')" style="padding:4px 10px;border-radius:12px;border:1px solid ${t.color}44;background:${t.color}15;color:color-mix(in srgb, ${t.color} 60%, ${c.text});font-size:10px;font-weight:700;cursor:pointer;font-family:inherit;opacity:.5">${t.label}</button>`).join('')}</div>`:'';
 
   let bodyHTML='';
-  if(isConcurrent){
+  if(layout.layoutMode==='rooms'){
+    bodyHTML=agendaRoomsHTML(sorted,speakers,sTypes,tags,c,br,features,`font-family:${c.fontDisplay};font-size:${fsT};font-weight:700;color:${c.text};margin-bottom:${secGap};padding-bottom:8px;border-bottom:1px solid ${c.border}`);
+  } else if(isConcurrent){
     const gridGap = layout.density==='compact'?'8px':layout.density==='spacious'?'16px':'12px';
     const slots=[...new Set(sorted.map(s=>s.date+'|'+s.startTime))].sort();
     bodyHTML=slots.map(slot=>{const[date,time]=slot.split('|');const ss=sorted.filter(s=>s.date===date&&s.startTime===time);
@@ -627,7 +716,7 @@ function genAgendaHTML(sessions,speakers,event,colors,layout,features,sTypes,tag
       return `<div style="margin-bottom:${hGap}">${features.showDateHeaders?`<div style="font-family:${c.fontDisplay};font-size:${fsT};font-weight:700;color:${c.text};margin-bottom:${secGap};padding-bottom:8px;border-bottom:2px solid ${c.border}">${dl}</div>`:''}${ds.map(s=>sessionCard(s,false)).join('')}</div>`;}).join('');
   }
 
-  const fUrl="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Syne:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Source+Sans+3:wght@300;400;500;600;700&family=Bebas+Neue&family=JetBrains+Mono:wght@400;500;600&family=Nunito:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Crimson+Pro:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700;800&display=swap";
+  const fUrl="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700&family=Syne:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Source+Sans+3:wght@300;400;500;600;700&family=Bebas+Neue&family=JetBrains+Mono:wght@400;500;600&family=Nunito:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Crimson+Pro:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700;800&display=swap";
 
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link href="${fUrl}" rel="stylesheet">
@@ -666,79 +755,109 @@ ${features.showFooter?`<div style="text-align:center;padding:${hGap} 0;font-size
 }
 
 // ═══ PAGES ═══
-function DashboardPage({speakers,sessions,attendees,sTypes,event,announcements,ticketTypes}){
+const toMin=t=>{const[h,m]=(t||'0:0').split(':').map(Number);return(h||0)*60+(m||0)};
+const hourLabel=h=>{const a=h>=12?'PM':'AM';const x=h%12===0?12:h%12;return x+' '+a};
+const localISO=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+function RoomTimeline({sessions,tracks,sTypes,speakers,date,onOpen}){
+  const[now,setNow]=useState(null);
+  useEffect(()=>{const tick=()=>setNow(new Date());tick();const id=setInterval(tick,60000);return()=>clearInterval(id)},[]);
+  const dates=[...new Set(sessions.map(s=>s.date).filter(Boolean))].sort();
+  const day=date&&dates.includes(date)?date:dates[0];
+  const ds=sessions.filter(s=>s.date===day&&s.startTime&&s.endTime);
+  if(!ds.length)return <div className="panel-empty">No sessions scheduled yet.</div>;
+  const rooms=[...new Set(ds.map(s=>s.room||'Unassigned'))];
+  const h0=Math.floor(Math.min(...ds.map(s=>toMin(s.startTime)))/60),h1=Math.max(h0+1,Math.ceil(Math.max(...ds.map(s=>toMin(s.endTime)))/60));
+  const span=(h1-h0)*60,pct=m=>((m-h0*60)/span*100);
+  const nowMin=now&&localISO(now)===day?now.getHours()*60+now.getMinutes():null;
+  const showNow=nowMin!==null&&nowMin>=h0*60&&nowMin<=h1*60;
+  const colorOf=s=>(tracks||[]).find(t=>t.label===s.track)?.color||(sTypes||[]).find(t=>t.value===s.type)?.color||'#71717A';
+  const hours=Array.from({length:h1-h0+1},(_,i)=>h0+i);
+  return <div className="rt"><div className="rt-scroll"><div className="rt-inner" style={{'--hour':`${100/(h1-h0)}%`}}>
+    <div className="rt-axis"><div/><div className="rt-ticks">{hours.map((h,i)=><span key={h} className="rt-tick" style={{left:`${i/(h1-h0)*100}%`,transform:i===0?'none':i===hours.length-1?'translateX(-100%)':undefined}}>{hourLabel(h)}</span>)}
+      {showNow&&<span className="rt-now" style={{left:`${pct(nowMin)}%`,top:'100%',height:rooms.length*62}}><em>{fmt12(`${Math.floor(nowMin/60)}:${String(nowMin%60).padStart(2,'0')}`)}</em></span>}</div></div>
+    {rooms.map(r=><div key={r} className="rt-row"><div className="rt-room" title={r}>{r}</div><div className="rt-lane">
+      {ds.filter(s=>(s.room||'Unassigned')===r).map(s=>{const c=colorOf(s);const a=toMin(s.startTime),b=toMin(s.endTime);const live=showNow&&nowMin>=a&&nowMin<b;
+        const spk=(s.speakers||[]).map(id=>(speakers||[]).find(x=>x.id===id)?.name).filter(Boolean).join(', ');
+        const style={left:`calc(${pct(a)}% + 2px)`,width:`calc(${pct(b)-pct(a)}% - 4px)`,background:`color-mix(in srgb, ${c} ${live?34:16}%, var(--s1))`,borderColor:`color-mix(in srgb, ${c} 60%, var(--s1))`};
+        const label=`${s.title}, ${fmt12(s.startTime)} to ${fmt12(s.endTime)}, ${r}${spk?', '+spk:''}`;
+        const inner=<><b>{s.title}</b><span>{fmt12(s.startTime)} – {fmt12(s.endTime)}</span></>;
+        return onOpen?<button key={s.id} type="button" className={`rt-blk${live?' live':''}`} style={style} title={label} aria-label={'Edit '+label} onClick={()=>onOpen(s)}>{inner}</button>:<div key={s.id} className={`rt-blk${live?' live':''}`} style={style} title={label}>{inner}</div>})}
+    </div></div>)}
+  </div></div></div>;
+}
+function TrackLegend({sessions,tracks}){const used=[...new Set(sessions.map(s=>s.track).filter(Boolean))];return <div className="rt-legend">{used.map(t=><span key={t}><i style={{background:(tracks||[]).find(x=>x.label===t)?.color||'#71717A'}}/>{t}</span>)}</div>}
+
+function DashboardPage({speakers,sessions,attendees,sTypes,event,announcements,ticketTypes,tracks}){
   const ck=attendees.filter(a=>a.checkedIn).length;
   const trackList=[...new Set(sessions.map(s=>s.track).filter(Boolean))];
   const totalSignups=attendees.reduce((s,a)=>s+(a.signups||[]).length,0);
   const ticketCounts=(ticketTypes||[]).map(t=>({label:t.label,color:t.color,count:attendees.filter(a=>a.ticket===t.label).length}));
-  const topSessions=[...sessions].map(s=>({...s,regCount:attendees.filter(a=>(a.signups||[]).includes(s.id)).length})).sort((a,b)=>b.regCount-a.regCount).slice(0,5);
+  const topSessions=[...sessions].map(s=>({...s,regCount:attendees.filter(a=>(a.signups||[]).includes(s.id)).length})).filter(s=>s.regCount>0).sort((a,b)=>b.regCount-a.regCount).slice(0,5);
   const sessionsWithCap=sessions.filter(s=>s.capacity>0);
   const nearFull=sessionsWithCap.filter(s=>{const rc=attendees.filter(a=>(a.signups||[]).includes(s.id)).length;return rc>=s.capacity*0.8});
   const dateStr=event?.date?new Date(event.date+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'}):'';
+  const pctCk=attendees.length?Math.round(ck/attendees.length*100):0;
   return <div>
-    <div className="ph"><div><div className="pt">Dashboard</div>{(event?.name||dateStr)&&<div className="ps">{event?.name}{dateStr?' · '+dateStr:''}{event?.location?' · '+event.location:''}</div>}</div></div>
+    <div className="ph"><div><h1 className="pt">Dashboard</h1>{(event?.name||dateStr)&&<div className="ps">{event?.name}{dateStr?' · '+dateStr:''}{event?.location?' · '+event.location:''}</div>}</div></div>
 
-    {/* KPI Cards */}
-    <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:12,marginBottom:24}}>
-      <div className="sc" style={{borderTop:'2px solid var(--acc)',background:'var(--s1)'}}><div className="sl">Sessions</div><div className="sv" style={{color:'var(--acc)'}}>{sessions.length}</div><div className="ss2">{trackList.length} track{trackList.length!==1?'s':''}</div></div>
-      <div className="sc" style={{borderTop:'2px solid var(--acc2)',background:'var(--s1)'}}><div className="sl">Speakers</div><div className="sv" style={{color:'var(--acc2)'}}>{speakers.length}</div></div>
-      <div className="sc" style={{borderTop:'2px solid var(--acc3)',background:'var(--s1)'}}><div className="sl">Attendees</div><div className="sv" style={{color:'var(--acc3)'}}>{attendees.length}</div><div className="ss2">{ck} checked in</div></div>
-      <div className="sc" style={{borderTop:'2px solid var(--ok)',background:'var(--s1)'}}><div className="sl">Check-in</div><div className="sv" style={{color:'var(--ok)'}}>{attendees.length?Math.round(ck/attendees.length*100):0}%</div></div>
-      <div className="sc" style={{borderTop:'2px solid #F77F00',background:'var(--s1)'}}><div className="sl">Registrations</div><div className="sv" style={{color:'#F77F00'}}>{totalSignups}</div><div className="ss2">{sessions.length?Math.round(totalSignups/sessions.length*10)/10:0} avg/session</div></div>
+    <div className="stats">
+      <div className="stat"><div className="sl">Sessions</div><div className="sv">{sessions.length}</div><div className="ss2">{trackList.length} track{trackList.length!==1?'s':''}</div></div>
+      <div className="stat"><div className="sl">Speakers</div><div className="sv">{speakers.length}</div></div>
+      <div className="stat"><div className="sl">Attendees</div><div className="sv">{attendees.length}</div><div className="ss2">{ck} checked in</div></div>
+      <div className="stat"><div className="sl">Check-in</div><div className="sv">{pctCk}%</div><div className="bar" style={{marginTop:8}}><i style={{width:pctCk+'%',background:'var(--ok)'}}/></div></div>
+      <div className="stat"><div className="sl">Registrations</div><div className="sv">{totalSignups}</div><div className="ss2">{sessions.length?Math.round(totalSignups/sessions.length*10)/10:0} avg/session</div></div>
     </div>
 
-    {sessions.length===0?<div className="card" style={{textAlign:'center',padding:'50px 20px'}}><div style={{fontSize:40,opacity:.3,marginBottom:12}}>🚀</div><div style={{fontSize:14,fontWeight:600,color:'var(--t2)',marginBottom:4}}>Welcome to Eventide</div><div style={{fontSize:12,color:'var(--t3)',lineHeight:1.6}}>Get started by adding sessions, speakers, and attendees.</div></div>:
+    {sessions.length===0?<div className="panel"><div className="panel-empty" style={{padding:'48px 20px'}}><div style={{fontSize:15,fontWeight:600,color:'var(--t1)',marginBottom:4}}>Welcome to Eventide</div><div>Get started by adding sessions, speakers, and attendees.</div></div></div>:<>
 
-    <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:16}}>
-      {/* Top Sessions by Registration */}
-      <div className="card" style={{padding:0,overflow:'hidden'}}>
-        <div style={{padding:'14px 18px',borderBottom:'1px solid var(--b1)',display:'flex',alignItems:'center',justifyContent:'space-between'}}><span style={{fontSize:13,fontWeight:700}}>Top Sessions</span><span style={{fontSize:10,color:'var(--t3)'}}>by registrations</span></div>
-        {topSessions.length===0?<div style={{padding:24,textAlign:'center',color:'var(--t3)',fontSize:12}}>No registrations yet</div>:
-        topSessions.map((s,i)=>{const tc=(sTypes||[]).find(x=>x.value===s.type)?.color||'var(--acc)';const pct=topSessions[0].regCount?Math.round(s.regCount/topSessions[0].regCount*100):0;
-          return <div key={s.id} style={{padding:'10px 18px',borderBottom:'1px solid var(--b1)',display:'flex',alignItems:'center',gap:12}}>
-            <div style={{width:22,height:22,borderRadius:6,background:i===0?'var(--acc)':'var(--s3)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:11,fontWeight:800,color:i===0?'#fff':'var(--t3)',flexShrink:0}}>{i+1}</div>
+    <section className="panel" style={{marginBottom:16}} aria-labelledby="rt-h">
+      <div className="panel-h"><div><div className="panel-t" id="rt-h">Schedule by room</div><div className="panel-m">{dateStr}</div></div><TrackLegend sessions={sessions} tracks={tracks}/></div>
+      <RoomTimeline sessions={sessions} tracks={tracks} sTypes={sTypes} speakers={speakers} date={event?.date}/>
+    </section>
+
+    <div className="dash-grid">
+      <section className="panel" aria-labelledby="top-h">
+        <div className="panel-h"><span className="panel-t" id="top-h">Top Sessions</span><span className="panel-m">by registrations</span></div>
+        {topSessions.length===0?<div className="panel-empty">No registrations yet. Sessions appear here as attendees add them to their schedules.</div>:
+        <div className="rows">{topSessions.map((s,i)=>{const tc=(sTypes||[]).find(x=>x.value===s.type)?.color||'var(--t3)';const pct=topSessions[0].regCount?Math.round(s.regCount/topSessions[0].regCount*100):0;
+          return <div key={s.id} style={{padding:'12px 18px',display:'flex',alignItems:'center',gap:14}}>
+            <div style={{width:20,fontSize:13,color:'var(--t3)',textAlign:'right',flexShrink:0}}>{i+1}</div>
             <div style={{flex:1,minWidth:0}}>
-              <div style={{fontSize:12,fontWeight:600,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{s.title}</div>
-              <div style={{height:3,borderRadius:2,background:'var(--s3)',marginTop:4,overflow:'hidden'}}><div style={{height:'100%',borderRadius:2,background:tc,width:pct+'%',transition:'width .3s'}}/></div>
+              <div style={{fontSize:14,fontWeight:500,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{s.title}</div>
+              <div className="bar" style={{marginTop:6}}><i style={{background:tc,width:pct+'%'}}/></div>
             </div>
-            <div style={{fontSize:13,fontWeight:700,color:'var(--t1)',minWidth:30,textAlign:'right'}}>{s.regCount}</div>
-          </div>})}
+            <div style={{fontSize:14,fontWeight:500,minWidth:32,textAlign:'right'}}>{s.regCount}</div>
+          </div>})}</div>}
+      </section>
+
+      <div style={{display:'flex',flexDirection:'column',gap:16,minWidth:0}}>
+        <section className="panel" aria-labelledby="tk-h">
+          <div className="panel-h"><span className="panel-t" id="tk-h">Tickets</span><span className="panel-m">{attendees.length} issued</span></div>
+          <div className="rows">{ticketCounts.map(({label,count,color})=><div key={label} style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) 120px 28px 40px',alignItems:'center',gap:12,padding:'10px 18px',fontSize:14}}>
+            <span style={{display:'flex',alignItems:'center',gap:8,minWidth:0}}><i style={{width:8,height:8,borderRadius:2,background:color,flexShrink:0}}/>{label}</span>
+            <div className="bar"><i style={{width:(attendees.length?count/attendees.length*100:0)+'%',background:color}}/></div>
+            <span style={{fontWeight:500,textAlign:'right'}}>{count}</span>
+            <span style={{fontSize:13,color:'var(--t2)',textAlign:'right'}}>{attendees.length?Math.round(count/attendees.length*100):0}%</span>
+          </div>)}</div>
+        </section>
+
+        {nearFull.length>0&&<section className="panel" aria-labelledby="nc-h">
+          <div className="panel-h"><span className="panel-t" id="nc-h" style={{display:'flex',alignItems:'center',gap:8}}><i style={{width:8,height:8,borderRadius:'50%',background:'var(--warn)'}}/>Near Capacity</span></div>
+          <div className="rows">{nearFull.map(s=>{const rc=attendees.filter(a=>(a.signups||[]).includes(s.id)).length;return <div key={s.id} style={{padding:'10px 18px',display:'flex',alignItems:'center',gap:10,fontSize:14}}>
+            <span style={{flex:1,minWidth:0,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{s.title}</span>
+            <span style={{fontWeight:500,color:rc>=s.capacity?'var(--err)':'var(--warn)'}}>{rc}/{s.capacity}</span>
+          </div>})}</div>
+        </section>}
+
+        <section className="panel" aria-labelledby="ru-h">
+          <div className="panel-h"><span className="panel-t" id="ru-h">Recent Updates</span></div>
+          {announcements&&announcements.length>0?<div className="rows">{announcements.slice(0,3).map(a=><div key={a.id} style={{padding:'10px 18px'}}>
+            <div style={{fontSize:14,fontWeight:500}}>{a.title}</div>
+            <div style={{color:'var(--t2)',fontSize:13}}>{a.author}</div>
+          </div>)}</div>:<div className="panel-empty">No updates posted yet. Announcements from the Activity Feed appear here.</div>}
+        </section>
       </div>
-
-      {/* Right Column */}
-      <div style={{display:'flex',flexDirection:'column',gap:16}}>
-        {/* Ticket Breakdown */}
-        <div className="card" style={{padding:0,overflow:'hidden'}}>
-          <div style={{padding:'14px 18px',borderBottom:'1px solid var(--b1)'}}><span style={{fontSize:13,fontWeight:700}}>Tickets</span></div>
-          <div style={{padding:'14px 18px'}}>
-            {ticketCounts.map(({label,count,color})=><div key={label} style={{display:'flex',alignItems:'center',gap:10,marginBottom:8}}>
-              <div style={{width:10,height:10,borderRadius:3,background:color,flexShrink:0}}/>
-              <span style={{fontSize:12,color:'var(--t2)',flex:1}}>{label}</span>
-              <span style={{fontSize:13,fontWeight:700}}>{count}</span>
-              <span style={{fontSize:10,color:'var(--t3)',minWidth:35,textAlign:'right'}}>{attendees.length?Math.round(count/attendees.length*100):0}%</span>
-            </div>)}
-          </div>
-        </div>
-
-        {/* Capacity Alerts */}
-        {nearFull.length>0&&<div className="card" style={{padding:0,overflow:'hidden',borderColor:'rgba(239,35,60,.2)'}}>
-          <div style={{padding:'12px 18px',borderBottom:'1px solid var(--b1)',display:'flex',alignItems:'center',gap:8}}><span style={{fontSize:12}}>⚠️</span><span style={{fontSize:13,fontWeight:700}}>Near Capacity</span></div>
-          {nearFull.map(s=>{const rc=attendees.filter(a=>(a.signups||[]).includes(s.id)).length;return <div key={s.id} style={{padding:'8px 18px',borderBottom:'1px solid var(--b1)',display:'flex',alignItems:'center',gap:10,fontSize:12}}>
-            <span style={{flex:1,fontWeight:500}}>{s.title}</span>
-            <span style={{fontWeight:700,color:rc>=s.capacity?'var(--err)':'#F77F00'}}>{rc}/{s.capacity}</span>
-          </div>})}
-        </div>}
-
-        {/* Recent Activity */}
-        {announcements&&announcements.length>0&&<div className="card" style={{padding:0,overflow:'hidden'}}>
-          <div style={{padding:'12px 18px',borderBottom:'1px solid var(--b1)'}}><span style={{fontSize:13,fontWeight:700}}>Recent Updates</span></div>
-          {announcements.slice(0,3).map(a=><div key={a.id} style={{padding:'10px 18px',borderBottom:'1px solid var(--b1)',fontSize:12}}>
-            <div style={{fontWeight:600,marginBottom:2}}>{a.title}</div>
-            <div style={{color:'var(--t3)',fontSize:10}}>{a.author}</div>
-          </div>)}
-        </div>}
-      </div>
-    </div>}
+    </div></>}
   </div>;
 }
 
@@ -756,7 +875,7 @@ function SpeakersPage({speakers,sessions,setSpeakers,sTypes,doSave}){
 }
 
 function SessionsPage({sessions,speakers,setSessions,sTypes,tags,tracks,doSave,documents,setDocuments,attendees}){
-  const[modal,setModal]=useState(null);const[search,setSearch]=useState('');const[fT,setFT]=useState('all');const[fTy,setFTy]=useState('all');
+  const[modal,setModal]=useState(null);const[search,setSearch]=useState('');const[fT,setFT]=useState('all');const[fTy,setFTy]=useState('all');const[view,setView]=useState('list');
   const save=s=>{setSessions(p=>p.find(x=>x.id===s.id)?p.map(x=>x.id===s.id?s:x):[...p,s]);setModal(null);doSave()};
   const del=id=>{setSessions(p=>p.filter(x=>x.id!==id));doSave()};
   const dup=s=>{const ns={...s,id:`ss-${uid()}`,title:s.title+' (Copy)',signups:[]};setSessions(p=>[...p,ns]);doSave()};
@@ -765,37 +884,41 @@ function SessionsPage({sessions,speakers,setSessions,sTypes,tags,tracks,doSave,d
   if(fT!=='all')fil=fil.filter(s=>s.track===fT);if(fTy!=='all')fil=fil.filter(s=>s.type===fTy);
   const sorted=[...fil].sort((a,b)=>a.date===b.date?a.startTime.localeCompare(b.startTime):a.date.localeCompare(b.date));
   const dates=[...new Set(sorted.map(s=>s.date))];
-  return <div><div className="ph"><div><div className="pt">Sessions</div><div className="ps">{sessions.length} session{sessions.length!==1?'s':''}</div></div><div style={{display:'flex',gap:10,alignItems:'center'}}><div className="sbar">{I.search}<input placeholder="Search sessions..." value={search} onChange={e=>setSearch(e.target.value)}/></div><button className="btn btn-p" onClick={()=>setModal(true)}>{I.plus} New</button></div></div>
-    <div style={{display:'flex',gap:4,marginBottom:16,flexWrap:'wrap',alignItems:'center'}}>
-      {trackFilters.map(t=><button key={t} className={`btn btn-sm ${fT===t?'btn-p':'btn-s'}`} onClick={()=>setFT(t)} style={{fontSize:11}}>{t==='all'?'All Tracks':t}</button>)}
-      <div style={{width:1,height:16,background:'var(--b1)',margin:'0 4px'}}/>
-      {['all',...sTypes.map(t=>t.value)].map(t=>{const st=sTypes.find(x=>x.value===t);return <button key={t} className={`btn btn-sm ${fTy===t?'btn-p':'btn-s'}`} onClick={()=>setFTy(t)} style={{fontSize:11}}>{t==='all'?'All Types':st?.label||t}</button>})}
+  const trackColor=t=>(tracks||[]).find(x=>x.label===t)?.color;
+  return <div><div className="ph"><div><h1 className="pt">Sessions</h1><div className="ps">{sessions.length} session{sessions.length!==1?'s':''}</div></div><div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}><div className="sbar">{I.search}<input aria-label="Search sessions" placeholder="Search sessions..." value={search} onChange={e=>setSearch(e.target.value)}/></div><button className="btn btn-p" onClick={()=>setModal(true)}>{I.plus} New</button></div></div>
+    <div style={{display:'flex',gap:12,marginBottom:20,flexWrap:'wrap',alignItems:'center',justifyContent:'space-between'}}>
+      <div style={{display:'flex',gap:12,flexWrap:'wrap',alignItems:'center',minWidth:0}}>
+        <div className="chips" role="group" aria-label="Filter by track">{trackFilters.map(t=><button key={t} type="button" aria-pressed={fT===t} className={`chip${fT===t?' on':''}`} onClick={()=>setFT(t)}>{t!=='all'&&<i style={{background:trackColor(t)||'var(--t3)'}}/>}{t==='all'?'All Tracks':t}</button>)}</div>
+        <select className="fsel" aria-label="Filter by type" value={fTy} onChange={e=>setFTy(e.target.value)} style={{width:'auto',height:28,fontSize:12,padding:'0 8px',borderRadius:999}}>{['all',...sTypes.map(t=>t.value)].map(t=>{const st=sTypes.find(x=>x.value===t);return <option key={t} value={t}>{t==='all'?'All Types':st?.label||t}</option>})}</select>
+      </div>
+      <div className="tabs" role="tablist" aria-label="View">{[['list','List',I.list],['timeline','Timeline',I.grid]].map(([k,l,ic])=><button key={k} type="button" role="tab" aria-selected={view===k} className={`tab${view===k?' act':''}`} onClick={()=>setView(k)}>{ic}{l}</button>)}</div>
     </div>
-    {sessions.length===0?<div className="card" style={{textAlign:'center',padding:'50px 20px'}}><div style={{fontSize:40,opacity:.3,marginBottom:12}}>📋</div><div style={{fontSize:14,color:'var(--t2)',marginBottom:4}}>No sessions yet</div><div style={{fontSize:12,color:'var(--t3)',marginBottom:16}}>Create your first session to build the agenda.</div><button className="btn btn-p" onClick={()=>setModal(true)}>{I.plus} Create Session</button></div>:
+    {sessions.length===0?<div className="panel"><div className="panel-empty" style={{padding:'48px 20px'}}><div style={{fontSize:15,fontWeight:600,color:'var(--t1)',marginBottom:4}}>No sessions yet</div><div style={{marginBottom:16}}>Create your first session to build the agenda.</div><button className="btn btn-p" onClick={()=>setModal(true)}>{I.plus} Create Session</button></div></div>:
+    fil.length===0?<div className="panel"><div className="panel-empty" style={{padding:'48px 20px'}}>No matching sessions</div></div>:
+    view==='timeline'?<>{dates.map(d=>{const ds=sorted.filter(s=>s.date===d);const dl=new Date(d+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+      return <section key={d} className="panel" style={{marginBottom:16}}><div className="panel-h"><div><div className="panel-t">{dl}</div><div className="panel-m">{ds.length} session{ds.length!==1?'s':''} · select a block to edit</div></div><TrackLegend sessions={ds} tracks={tracks}/></div>
+        <RoomTimeline sessions={ds} tracks={tracks} sTypes={sTypes} speakers={speakers} date={d} onOpen={s=>setModal(s)}/></section>})}</>:
     <>{dates.map(d=>{const ds=sorted.filter(s=>s.date===d);const dl=new Date(d+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
-      return <div key={d} style={{marginBottom:20}}><div className="tl-time">{dl} <span style={{fontWeight:500,fontSize:10,color:'var(--t3)',letterSpacing:0,textTransform:'none'}}>— {ds.length} session{ds.length!==1?'s':''}</span></div>
-      {ds.map(s=>{const spks=s.speakers.map(id=>speakers.find(x=>x.id===id)).filter(Boolean);const tc=(sTypes||[]).find(x=>x.value===s.type)?.color||'var(--acc)';
-        return <div key={s.id} style={{display:'flex',gap:0,marginBottom:4,borderRadius:'var(--rs)',overflow:'hidden',background:'var(--s1)',border:'1px solid var(--b1)',transition:'all .15s',cursor:'pointer'}} onClick={()=>setModal(s)}>
-          <div style={{width:3,background:tc,flexShrink:0}}/>
-          <div style={{padding:'12px 16px',flex:1,display:'flex',alignItems:'center',gap:14,minWidth:0}}>
-            <div style={{minWidth:55,flexShrink:0,textAlign:'center'}}><div style={{fontSize:13,fontWeight:700,color:'var(--t1)'}}>{fmt12(s.startTime)}</div><div style={{fontSize:10,color:'var(--t3)',marginTop:1}}>{fmt12(s.endTime)}</div></div>
-            <div style={{flex:1,minWidth:0}}>
-              <div style={{fontSize:13,fontWeight:600,color:'var(--t1)',marginBottom:3,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{s.title}</div>
-              <div style={{display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}}>
-                <STag type={s.type} types={sTypes}/>
-                {s.track&&<span style={{fontSize:10,color:'var(--t3)'}}>{s.track}</span>}
-                {s.room&&<span style={{fontSize:10,color:'var(--t3)'}}>· {s.room}</span>}
-                {spks.length>0&&<span style={{fontSize:10,color:'var(--t3)'}}>· {spks.map(x=>x.name).join(', ')}</span>}
-                {(()=>{const rc=attendees?attendees.filter(a=>(a.signups||[]).includes(s.id)).length:0;return rc>0?<span style={{fontSize:10,color:'var(--acc)'}}>· {rc} registered{s.capacity>0?' / '+s.capacity:''}</span>:s.capacity>0?<span style={{fontSize:10,color:'var(--t3)'}}>· 0/{s.capacity} registered</span>:null})()}
-              </div>
-            </div>
-            <div style={{display:'flex',gap:2,flexShrink:0}} onClick={e=>e.stopPropagation()}>
-              <button className="btn btn-g btn-sm" title="Edit" onClick={()=>setModal(s)}>{I.edit}</button><button className="btn btn-g btn-sm" title="Duplicate" onClick={()=>dup(s)}>{I.copy}</button>
-              <button className="btn btn-g btn-sm" style={{color:'var(--err)'}} title="Delete" onClick={()=>del(s.id)}>{I.trash}</button>
+      return <section key={d} style={{marginBottom:24}}><h2 className="tl-time">{dl} <span style={{fontWeight:400,color:'var(--t2)'}}>· {ds.length} session{ds.length!==1?'s':''}</span></h2>
+      <div className="panel rows">{ds.map(s=>{const spks=s.speakers.map(id=>speakers.find(x=>x.id===id)).filter(Boolean);const tcol=trackColor(s.track);
+        const rc=attendees?attendees.filter(a=>(a.signups||[]).includes(s.id)).length:0;
+        return <div key={s.id} className="srow" role="button" tabIndex={0} aria-label={`Edit ${s.title}`} onClick={()=>setModal(s)} onKeyDown={e=>{if(e.key==='Enter'&&e.target===e.currentTarget)setModal(s)}}>
+          <div className="srow-time">{fmt12(s.startTime)}<small>{fmt12(s.endTime)}</small></div>
+          <div style={{minWidth:0}}>
+            <div className="srow-title">{s.title}</div>
+            <div className="srow-meta">
+              <STag type={s.type} types={sTypes}/>
+              {s.track&&<span style={{display:'inline-flex',alignItems:'center',gap:6}}>{tcol&&<i style={{width:8,height:8,borderRadius:2,background:tcol,display:'block'}}/>}{s.track}</span>}
+              {s.room&&<span>· {s.room}</span>}
+              {spks.length>0&&<span>· {spks.map(x=>x.name).join(', ')}</span>}
+              {rc>0?<span style={{color:'var(--t1)'}}>· {rc} registered{s.capacity>0?' / '+s.capacity:''}</span>:s.capacity>0?<span>· 0/{s.capacity} registered</span>:null}
             </div>
           </div>
-        </div>})}</div>})}
-    {fil.length===0&&sessions.length>0&&<div style={{textAlign:'center',padding:60,color:'var(--t3)'}}>No matching sessions</div>}</>}
+          <div className="srow-acts" onClick={e=>e.stopPropagation()} onKeyDown={e=>e.stopPropagation()}>
+            <button className="btn btn-g btn-sm" title="Edit" aria-label={`Edit ${s.title}`} onClick={()=>setModal(s)}>{I.edit}</button><button className="btn btn-g btn-sm" title="Duplicate" aria-label={`Duplicate ${s.title}`} onClick={()=>dup(s)}>{I.copy}</button>
+            <button className="btn btn-g btn-sm" style={{color:'var(--err)'}} title="Delete" aria-label={`Delete ${s.title}`} onClick={()=>del(s.id)}>{I.trash}</button>
+          </div>
+        </div>})}</div></section>})}</>}
     {modal&&<Modal title={modal===true?'Create Session':'Edit Session'} onClose={()=>setModal(null)} wide><SessionForm session={modal===true?null:modal} speakers={speakers} sTypes={sTypes} tags={tags} tracks={tracks} onSave={save} onClose={()=>setModal(null)} documents={documents} setDocuments={setDocuments} doSave={doSave}/></Modal>}
   </div>;
 }
@@ -810,14 +933,14 @@ function AttendeesPage({attendees,setAttendees,doSave,ticketTypes}){
   if((ticketTypes||[]).some(t=>t.label===filter))fil=fil.filter(a=>a.ticket===filter);
   return <div><div className="ph"><div><div className="pt">Attendees</div><div className="ps">{attendees.length} registered</div></div><div style={{display:'flex',gap:10}}><div className="sbar">{I.search}<input placeholder="Search..." value={search} onChange={e=>setSearch(e.target.value)}/></div><button className="btn btn-p" onClick={()=>setModal(true)}>{I.plus} Add</button></div></div>
     <div style={{display:'flex',gap:5,marginBottom:14,flexWrap:'wrap'}}>{[['all','All'],['in','Checked In'],['out','Not In'],...(ticketTypes||[]).map(t=>[t.label,t.label])].map(([k,l])=><button key={k} className={`btn btn-sm ${filter===k?'btn-p':'btn-s'}`} onClick={()=>setFilter(k)}>{l}</button>)}</div>
-    <div className="lc"><div className="lh"><span className="lht">Attendees</span><span style={{fontSize:11,color:'var(--t3)'}}>{fil.length}</span></div>{fil.map(a=><div key={a.id} className="li pc"><div className="pav" style={{width:34,height:34,minWidth:34,background:a.checkedIn?'var(--ok)':'var(--s3)',color:a.checkedIn?'#fff':'var(--t2)',cursor:'pointer',fontSize:a.checkedIn?undefined:10}} onClick={()=>toggle(a.id)}>{a.checkedIn?I.check:a.name.split(' ').map(w=>w[0]).join('').slice(0,2)}</div><div className="pi"><div className="pn">{a.name}</div><div className="pd">{a.email}</div></div><TTag ticket={a.ticket} ticketTypes={ticketTypes}/><div className="pa" style={{marginLeft:6}}><button className="btn btn-g btn-sm" onClick={()=>setModal(a)}>{I.edit}</button><button className="btn btn-g btn-sm" style={{color:'var(--err)'}} onClick={()=>del(a.id)}>{I.trash}</button></div></div>)}{fil.length===0&&<div style={{padding:40,textAlign:'center',color:'var(--t3)'}}>None</div>}</div>
+    <div className="lc"><div className="lh"><span className="lht">Attendees</span><span style={{fontSize:11,color:'var(--t3)'}}>{fil.length}</span></div>{fil.map(a=><div key={a.id} className="li pc"><div className="pav" style={{width:34,height:34,minWidth:34,background:a.checkedIn?'var(--ok)':'var(--s3)',color:a.checkedIn?'var(--acc-fg)':'var(--t2)',cursor:'pointer',fontSize:a.checkedIn?undefined:10}} onClick={()=>toggle(a.id)}>{a.checkedIn?I.check:a.name.split(' ').map(w=>w[0]).join('').slice(0,2)}</div><div className="pi"><div className="pn">{a.name}</div><div className="pd">{a.email}</div></div><TTag ticket={a.ticket} ticketTypes={ticketTypes}/><div className="pa" style={{marginLeft:6}}><button className="btn btn-g btn-sm" onClick={()=>setModal(a)}>{I.edit}</button><button className="btn btn-g btn-sm" style={{color:'var(--err)'}} onClick={()=>del(a.id)}>{I.trash}</button></div></div>)}{fil.length===0&&<div style={{padding:40,textAlign:'center',color:'var(--t3)'}}>None</div>}</div>
     {modal&&<Modal title={modal===true?'Add':'Edit'} onClose={()=>setModal(null)}><AttendeeForm attendee={modal===true?null:modal} onSave={save} onClose={()=>setModal(null)} ticketTypes={ticketTypes}/></Modal>}
   </div>;
 }
 
 // ═══ AGENDA BUILDER ═══
-const FO=[{l:"Outfit",v:"'Outfit',sans-serif"},{l:"DM Sans",v:"'DM Sans',sans-serif"},{l:"Source Sans 3",v:"'Source Sans 3',sans-serif"},{l:"Nunito",v:"'Nunito',sans-serif"},{l:"Plus Jakarta",v:"'Plus Jakarta Sans',sans-serif"},{l:"Crimson Pro",v:"'Crimson Pro',serif"},{l:"JetBrains Mono",v:"'JetBrains Mono',monospace"}];
-const DFO=[{l:"Syne",v:"'Syne',sans-serif"},{l:"Playfair Display",v:"'Playfair Display',serif"},{l:"Fraunces",v:"'Fraunces',serif"},{l:"Bebas Neue",v:"'Bebas Neue',sans-serif"},{l:"Plus Jakarta",v:"'Plus Jakarta Sans',sans-serif"},{l:"Outfit",v:"'Outfit',sans-serif"}];
+const FO=[{l:"Geist",v:"'Geist',sans-serif"},{l:"Outfit",v:"'Outfit',sans-serif"},{l:"DM Sans",v:"'DM Sans',sans-serif"},{l:"Source Sans 3",v:"'Source Sans 3',sans-serif"},{l:"Nunito",v:"'Nunito',sans-serif"},{l:"Plus Jakarta",v:"'Plus Jakarta Sans',sans-serif"},{l:"Crimson Pro",v:"'Crimson Pro',serif"},{l:"JetBrains Mono",v:"'JetBrains Mono',monospace"}];
+const DFO=[{l:"Geist",v:"'Geist',sans-serif"},{l:"Syne",v:"'Syne',sans-serif"},{l:"Playfair Display",v:"'Playfair Display',serif"},{l:"Fraunces",v:"'Fraunces',serif"},{l:"Bebas Neue",v:"'Bebas Neue',sans-serif"},{l:"Plus Jakarta",v:"'Plus Jakarta Sans',sans-serif"},{l:"Outfit",v:"'Outfit',sans-serif"}];
 
 function AgendaPage({sessions,speakers,event,sTypes,tags,aC,setAC,aL,setAL,aF,setAF,doSave,curAcct}){
   const[tab,setTab]=useState('preview');const[panel,setPanel]=useState('colors');const[copied,setCopied]=useState(false);const[copiedEmbed,setCopiedEmbed]=useState(false);const[embedHeight,setEmbedHeight]=useState('700');const[showRawHTML,setShowRawHTML]=useState(false);
@@ -849,7 +972,7 @@ function AgendaPage({sessions,speakers,event,sTypes,tags,aC,setAC,aL,setAL,aF,se
           <div className="fg"><label className="fl">Display Font</label><select className="fsel" value={aC.fontDisplay} onChange={e=>setC('fontDisplay',e.target.value)}>{DFO.map(f=><option key={f.v} value={f.v}>{f.l}</option>)}</select></div>
         </div>}
         {panel==='layout'&&<div className="card" style={{maxHeight:'calc(100vh - 180px)',overflowY:'auto'}}>
-          <div className="fg"><label className="fl">Mode</label><div style={{display:'flex',gap:5}}>{[['linear','Timeline'],['concurrent','Concurrent']].map(([k,l])=><button key={k} className={`btn btn-sm ${aL.layoutMode===k?'btn-p':'btn-s'}`} onClick={()=>setL('layoutMode',k)} style={{flex:1}}>{l}</button>)}</div></div>
+          <div className="fg"><label className="fl">Mode</label><div style={{display:'flex',gap:5}}>{[['linear','Timeline'],['concurrent','Concurrent'],['rooms','By room']].map(([k,l])=><button key={k} className={`btn btn-sm ${aL.layoutMode===k?'btn-p':'btn-s'}`} onClick={()=>setL('layoutMode',k)} style={{flex:1}}>{l}</button>)}</div></div>
           {aL.layoutMode==='concurrent'&&<div className="fg"><label className="fl">Max Columns</label><select className="fsel" value={aL.maxColumns} onChange={e=>setL('maxColumns',parseInt(e.target.value))}><option value={2}>2</option><option value={3}>3</option><option value={4}>4</option></select></div>}
           <div className="fg"><label className="fl">Card Style</label><div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:4}}>{[['flat','Flat'],['glass','Glass'],['elevated','Elevated'],['outlined','Outlined'],['minimal','Minimal']].map(([k,l])=><button key={k} className={`btn btn-sm ${aL.cardStyle===k?'btn-p':'btn-s'}`} onClick={()=>setL('cardStyle',k)}>{l}</button>)}</div></div>
           <div className="fg"><label className="fl">Corners</label><div style={{display:'flex',gap:4}}>{[['sharp','Sharp'],['soft','Soft'],['round','Round'],['pill','Pill']].map(([k,l])=><button key={k} className={`btn btn-sm ${aL.borderRadius===k?'btn-p':'btn-s'}`} onClick={()=>setL('borderRadius',k)} style={{flex:1}}>{l}</button>)}</div></div>
@@ -893,7 +1016,7 @@ function AgendaPage({sessions,speakers,event,sTypes,tags,aC,setAC,aL,setAL,aF,se
               <button className="btn btn-p btn-sm" style={{position:'absolute',top:8,right:8}} onClick={copyEmbed}>{copiedEmbed?<>{I.check} Copied!</>:<>{I.copy} Copy Embed Code</>}</button>
             </div>
 
-            <div style={{marginTop:12,padding:12,background:'rgba(0,190,153,.04)',border:'1px solid rgba(0,190,153,.12)',borderRadius:'var(--rs)'}}>
+            <div style={{marginTop:12,padding:12,background:'var(--acc-soft)',border:'1px solid var(--acc-soft)',borderRadius:'var(--rs)'}}>
               <div style={{fontSize:11,color:'var(--t2)',lineHeight:1.6}}>
                 <strong style={{color:'var(--acc)'}}>How it works:</strong> This iframe points to a live API endpoint that fetches the latest data from your database on every page load. Edit sessions, speakers, or agenda styling in Eventide, and changes appear everywhere the agenda is embedded — automatically.
               </div>
@@ -1020,7 +1143,7 @@ function OwnerAccountsPage({accountsList,setAccountsList,doSaveAccts}){
   return <div><div className="ph"><div><div className="pt">Client Accounts</div><div className="ps">{accountsList.length} accounts</div></div><button className="btn btn-p" onClick={addAcct}>{I.plus} New Account</button></div>
     {accountsList.map(acct=><div key={acct.id} className="card" style={{marginBottom:12}}>
       <div style={{display:'flex',alignItems:'center',gap:12,marginBottom:expanded===acct.id?14:0}}>
-        <div style={{width:36,height:36,borderRadius:8,background:acct.id==='acct-owner'?'linear-gradient(135deg,#FFD166,#FF6B35)':'linear-gradient(135deg,var(--acc),var(--acc2))',display:'flex',alignItems:'center',justifyContent:'center',color:'#fff',fontWeight:700,fontSize:13,flexShrink:0}}>{acct.name[0]}</div>
+        <div style={{width:36,height:36,borderRadius:8,background:'var(--acc)',display:'flex',alignItems:'center',justifyContent:'center',color:'var(--acc-fg)',fontWeight:700,fontSize:13,flexShrink:0}}>{acct.name[0]}</div>
         <div style={{flex:1}}>
           <div style={{fontWeight:700,fontSize:14}}>{acct.name}{acct.id==='acct-owner'&&<span style={{fontSize:10,color:'#FFD166',marginLeft:6}}>PLATFORM</span>}</div>
           <div style={{fontSize:11,color:'var(--t3)'}}>{acct.users.length} user{acct.users.length!==1?'s':''} · ID: {acct.id}</div>
@@ -1138,19 +1261,19 @@ function IntegrationsPage(){
   const isConnected=(name)=>configs[name]?.enabled;
   return <div><div className="ph"><div><div className="pt">Integrations</div><div className="ps">Connect Eventide with your existing tools and workflows</div></div></div>
     <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(340px,1fr))',gap:14}}>
-      {integrations.map(ig=><div key={ig.name} style={{background:'var(--s1)',border:`1px solid ${isConnected(ig.name)?'rgba(0,190,153,.3)':'var(--b1)'}`,borderRadius:'var(--rl)',padding:20,display:'flex',gap:14,alignItems:'flex-start',transition:'all .15s'}}>
+      {integrations.map(ig=><div key={ig.name} style={{background:'var(--s1)',border:`1px solid ${isConnected(ig.name)?'var(--b2)':'var(--b1)'}`,borderRadius:'var(--rl)',padding:20,display:'flex',gap:14,alignItems:'flex-start',transition:'all .15s'}}>
         <div style={{width:44,height:44,borderRadius:10,background:ig.color,display:'flex',alignItems:'center',justifyContent:'center',fontSize:ig.icon.length<=2?16:20,fontWeight:800,color:'#fff',flexShrink:0}}>{ig.icon}</div>
         <div style={{flex:1,minWidth:0}}>
           <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:4}}>
             <span style={{fontSize:14,fontWeight:700}}>{ig.name}</span>
-            <span className="tag" style={{background:isConnected(ig.name)?'rgba(0,190,153,.12)':'rgba(160,160,188,.1)',color:isConnected(ig.name)?'var(--acc)':'var(--t3)',fontSize:8}}>{isConnected(ig.name)?'Connected':'Not Connected'}</span>
+            <span className="tag" style={{background:isConnected(ig.name)?'var(--acc-soft)':'rgba(160,160,188,.1)',color:isConnected(ig.name)?'var(--acc)':'var(--t3)',fontSize:8}}>{isConnected(ig.name)?'Connected':'Not Connected'}</span>
           </div>
           <div style={{fontSize:11,color:'var(--t2)',lineHeight:1.5}}>{ig.desc}</div>
           <button className={`btn btn-sm ${isConnected(ig.name)?'btn-s':'btn-p'}`} style={{marginTop:8}} onClick={()=>setConfiguring(ig)}>{isConnected(ig.name)?'Edit Settings':'Connect'}</button>
         </div>
       </div>)}
     </div>
-    <div className="card" style={{marginTop:20,background:'rgba(0,190,153,.04)',borderColor:'rgba(0,190,153,.15)'}}>
+    <div className="card" style={{marginTop:20,background:'var(--acc-soft)',borderColor:'var(--acc-soft)'}}>
       <div style={{display:'flex',gap:14,alignItems:'flex-start'}}>
         <div style={{fontSize:24}}>💡</div>
         <div><div style={{fontSize:13,fontWeight:700,marginBottom:4}}>Integration data sync</div>
@@ -1234,9 +1357,9 @@ function AnnouncementsPage({announcements,setAnnouncements,doSave,curUser,isAdmi
     {sorted.length===0&&<div style={{textAlign:'center',padding:60,color:'var(--t3)'}}><div style={{fontSize:36,opacity:.3,marginBottom:8}}>📢</div><div style={{fontSize:14}}>No announcements yet</div></div>}
     {sorted.map(a=><div key={a.id} className="card" style={{marginBottom:10,borderLeft:a.pinned?'3px solid var(--acc)':'3px solid transparent'}}>
       <div style={{display:'flex',alignItems:'flex-start',gap:12}}>
-        <div style={{width:36,height:36,borderRadius:10,background:a.pinned?'rgba(0,190,153,.12)':'var(--s2)',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0,fontSize:14}}>{a.pinned?'📌':'📢'}</div>
+        <div style={{width:36,height:36,borderRadius:10,background:a.pinned?'var(--acc-soft)':'var(--s2)',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0,fontSize:14}}>{a.pinned?'📌':'📢'}</div>
         <div style={{flex:1,minWidth:0}}>
-          <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:4}}><span style={{fontFamily:'var(--fontD)',fontSize:15,fontWeight:700}}>{a.title}</span>{a.pinned&&<span className="tag" style={{background:'rgba(0,190,153,.12)',color:'var(--acc)',fontSize:8}}>Pinned</span>}</div>
+          <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:4}}><span style={{fontFamily:'var(--fontD)',fontSize:15,fontWeight:700}}>{a.title}</span>{a.pinned&&<span className="tag" style={{background:'var(--acc-soft)',color:'var(--acc)',fontSize:8}}>Pinned</span>}</div>
           {a.body&&<div style={{fontSize:13,color:'var(--t2)',lineHeight:1.6,whiteSpace:'pre-wrap'}}>{a.body}</div>}
           <div style={{display:'flex',alignItems:'center',gap:8,marginTop:8,fontSize:11,color:'var(--t3)'}}><span>{a.author}</span><span>·</span><span>{fmtD(a.createdAt)}</span></div>
         </div>
@@ -1303,7 +1426,7 @@ export default function App(){
   const[sessions,setSessions]=useState(SEED_SESSIONS);const[attendees,setAttendees]=useState(SEED_ATTENDEES);
   const[sTypes,setSTypes]=useState(DEFAULT_SESSION_TYPES);const[tags,setTags]=useState(DEFAULT_TAGS);
   const[aC,setAC]=useState(DEFAULT_COLORS);const[aL,setAL]=useState(DEFAULT_LAYOUT);const[aF,setAF]=useState(DEFAULT_FEATURES);
-  const[sidebarOpen,setSidebarOpen]=useState(false);
+  const[sidebarOpen,setSidebarOpen]=useState(false);const[theme,setTheme]=useTheme();
   const[announcements,setAnnouncements]=useState([]);
   const[ticketTypes,setTicketTypes]=useState([{id:'tt-1',label:'VIP',color:'#00BE99'},{id:'tt-2',label:'General',color:'#7B2CBF'},{id:'tt-3',label:'Student',color:'#0096C7'}]);
   const[tracks,setTracks]=useState([{id:'tr-1',label:'Main Stage',color:'#00BE99'},{id:'tr-2',label:'Workshop',color:'#F59E0B'},{id:'tr-3',label:'Technical',color:'#3B82F6'}]);
@@ -1346,7 +1469,7 @@ export default function App(){
     setCurEventId(newEvId);
     localStorage.setItem('eventide_curEventId',newEvId);
     setEvent({name,date:date||'',endDate:date||'',location:'',description:''});
-    setSpeakers([]);setSessions([]);setAttendees([]);setSTypes(STYPES);setTags([]);
+    setSpeakers([]);setSessions([]);setAttendees([]);setSTypes(DEFAULT_SESSION_TYPES);setTags([]);
     setDocuments([]);setAnnouncements([]);
     setNewEvName('');setNewEvDate('');setCreatingEv(false);setEvSwitcherOpen(false);
     flash();
@@ -1401,10 +1524,12 @@ export default function App(){
   const loadAcct=useCallback(async(acct,evId)=>{
     const effectiveEvId = evId || curEventId;
     if (!effectiveEvId) return;
+    // Without Supabase there is nothing to load: keep the in-memory seed data.
+    if (!sb) return;
     const d=await loadAcctData(acct.id, effectiveEvId);if(d){
     if(d.event)setEvent(d.event); else setEvent({name:'',date:'',endDate:'',location:'',description:''});
     setSpeakers(d.speakers||[]);setSessions(d.sessions||[]);setAttendees(d.attendees||[]);
-    if(d.sTypes?.length)setSTypes(d.sTypes); else setSTypes(STYPES);
+    if(d.sTypes?.length)setSTypes(d.sTypes); else setSTypes(DEFAULT_SESSION_TYPES);
     if(d.tags?.length)setTags(d.tags); else setTags([]);
     if(d.aC)setAC(d.aC);if(d.aL)setAL(d.aL);if(d.aF)setAF(d.aF);
     setDocuments(d.documents||[]);setAnnouncements(d.announcements||[]);
@@ -1412,7 +1537,7 @@ export default function App(){
   } else {
     // New/empty event — reset all state
     setEvent({name:'',date:'',endDate:'',location:'',description:''});
-    setSpeakers([]);setSessions([]);setAttendees([]);setSTypes(STYPES);setTags([]);
+    setSpeakers([]);setSessions([]);setAttendees([]);setSTypes(DEFAULT_SESSION_TYPES);setTags([]);
     setDocuments([]);setAnnouncements([]);
   }},[curEventId]);
 
@@ -1482,43 +1607,43 @@ export default function App(){
 
   const navClick=(id)=>{setPage(id);setSidebarOpen(false)};
 
-  return <><style>{CSS}</style>{saving&&<div className="save-toast" style={{background:'var(--s2)',border:'1px solid var(--b2)'}}>⏳ Saving...</div>}{toast&&<div className="save-toast">{I.check} {toast}</div>}
+  return <><style>{CSS}</style>{saving&&<div className="save-toast" role="status">Saving…</div>}{toast&&<div className="save-toast" role="status">{I.check} {toast}</div>}
     <div className="mobile-header">
-      <button className="btn btn-g" onClick={()=>setSidebarOpen(true)}>{I.menu}</button>
-      <span style={{fontFamily:'var(--fontD)',fontWeight:700,fontSize:16,background:'linear-gradient(135deg,var(--acc),#00E5B8)',WebkitBackgroundClip:'text',WebkitTextFillColor:'transparent'}}>Eventide</span>
+      <button className="btn btn-g" aria-label="Open navigation" onClick={()=>setSidebarOpen(true)}>{I.menu}</button>
+      <Brand size={15}/>
       <div style={{width:32}}/>
     </div>
     <div className={`sb-overlay${sidebarOpen?' open':''}`} onClick={()=>setSidebarOpen(false)}/>
     <div className="app"><nav className={`sb${sidebarOpen?' open':''}`}>
-      <div className="sb-brand">Eventide</div>
+      <div className="sb-brand"><Brand/></div>
       {!isAttendee&&<div style={{padding:'0 10px 10px',position:'relative'}}>
-        <div onClick={()=>setEvSwitcherOpen(!evSwitcherOpen)} style={{display:'flex',alignItems:'center',gap:8,padding:'9px 14px',background:'var(--s2)',border:'1px solid var(--b1)',borderRadius:'var(--rs)',cursor:'pointer',transition:'all .15s'}}>
-          <div style={{width:8,height:8,borderRadius:4,background:'var(--acc)',flexShrink:0}}/>
-          <div style={{flex:1,minWidth:0}}><div style={{fontSize:12,fontWeight:700,color:'var(--t1)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{event?.name||'My Event'}</div></div>
+        <div onClick={()=>setEvSwitcherOpen(!evSwitcherOpen)} role="button" tabIndex={0} aria-expanded={evSwitcherOpen} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setEvSwitcherOpen(!evSwitcherOpen)}}} style={{display:'flex',alignItems:'center',gap:10,padding:'7px 10px',background:'var(--s1)',border:'1px solid var(--b1)',borderRadius:'var(--r)',cursor:'pointer',boxShadow:'0 1px 2px var(--shadow)'}}>
+          <div style={{width:24,height:24,borderRadius:6,background:'var(--s2)',border:'1px solid var(--b1)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:11,fontWeight:600,color:'var(--t2)',flexShrink:0}}>{(event?.name||'My Event').split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase()}</div>
+          <div style={{flex:1,minWidth:0}}><div style={{fontSize:13,fontWeight:500,color:'var(--t1)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{event?.name||'My Event'}</div></div>
           <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2.5 4L5 6.5L7.5 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg>
         </div>
-        {evSwitcherOpen&&<div style={{position:'absolute',left:10,right:10,top:'100%',background:'var(--s1)',border:'1px solid var(--b2)',borderRadius:'var(--rl)',padding:6,zIndex:50,boxShadow:'0 12px 40px rgba(0,0,0,.5)',maxHeight:260,overflowY:'auto'}}>
-          {eventsList.map(ev=><div key={ev.id} style={{display:'flex',alignItems:'center',gap:4,padding:'4px 6px 4px 10px',borderRadius:'var(--rs)',background:curEventId===ev.id?'rgba(0,190,153,.08)':'transparent',marginBottom:2}}>
+        {evSwitcherOpen&&<div style={{position:'absolute',left:10,right:10,top:'100%',background:'var(--s1)',border:'1px solid var(--b2)',borderRadius:'var(--rl)',padding:6,zIndex:50,boxShadow:'0 12px 32px var(--shadow)',maxHeight:260,overflowY:'auto'}}>
+          {eventsList.map(ev=><div key={ev.id} style={{display:'flex',alignItems:'center',gap:4,padding:'4px 6px 4px 10px',borderRadius:'var(--rs)',background:curEventId===ev.id?'var(--acc-soft)':'transparent',marginBottom:2}}>
             <div style={{width:6,height:6,borderRadius:3,background:curEventId===ev.id?'var(--acc)':'var(--t3)',flexShrink:0}}/>
-            <div onClick={()=>{switchEvent(ev.id);setEvSwitcherOpen(false)}} style={{flex:1,minWidth:0,cursor:'pointer',padding:'3px 4px'}}><div style={{fontSize:11,fontWeight:curEventId===ev.id?700:500,color:curEventId===ev.id?'var(--t1)':'var(--t2)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{ev.name}</div></div>
-            {curEventId===ev.id&&<span style={{fontSize:9,color:'var(--acc)'}}>✓</span>}
+            <div onClick={()=>{switchEvent(ev.id);setEvSwitcherOpen(false)}} style={{flex:1,minWidth:0,cursor:'pointer',padding:'3px 4px'}}><div style={{fontSize:13,fontWeight:curEventId===ev.id?600:400,color:curEventId===ev.id?'var(--t1)':'var(--t2)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{ev.name}</div></div>
+            {curEventId===ev.id&&<span style={{color:'var(--t1)',display:'flex'}}>{I.check}</span>}
             {eventsList.length>1&&<button onClick={async(e)=>{e.stopPropagation();if(!confirm('Delete event "'+ev.name+'"? This cannot be undone.'))return;if(sb)await sb.from('events').delete().eq('id',ev.id);const newList=eventsList.filter(x=>x.id!==ev.id);setEventsList(newList);if(curEventId===ev.id&&newList.length){switchEvent(newList[0].id)}}} style={{background:'none',border:'none',cursor:'pointer',padding:'2px 4px',color:'var(--t3)',fontSize:10,lineHeight:1}} title="Delete event">✕</button>}
           </div>)}
           <div style={{borderTop:'1px solid var(--b1)',marginTop:4,paddingTop:6}}>
-            <input value={newEvName} onChange={e=>setNewEvName(e.target.value)} placeholder="New event name..." style={{width:'100%',background:'var(--s2)',border:'1px solid var(--b1)',borderRadius:'var(--rs)',padding:'6px 10px',color:'var(--t1)',fontSize:11,outline:'none',marginBottom:4}}/>
-            <input type="date" value={newEvDate} onChange={e=>setNewEvDate(e.target.value)} style={{width:'100%',background:'var(--s2)',border:'1px solid var(--b1)',borderRadius:'var(--rs)',padding:'5px 10px',color:'var(--t1)',fontSize:10,outline:'none',marginBottom:4}}/>
+            <input value={newEvName} onChange={e=>setNewEvName(e.target.value)} placeholder="New event name..." style={{width:'100%',background:'var(--s2)',border:'1px solid var(--b1)',borderRadius:'var(--rs)',padding:'6px 10px',color:'var(--t1)',fontSize:13,outline:'none',marginBottom:4,fontFamily:'var(--font)'}}/>
+            <input type="date" value={newEvDate} onChange={e=>setNewEvDate(e.target.value)} style={{width:'100%',background:'var(--s2)',border:'1px solid var(--b1)',borderRadius:'var(--rs)',padding:'5px 10px',color:'var(--t1)',fontSize:13,outline:'none',marginBottom:4,fontFamily:'var(--font)'}}/>
             <button className="btn btn-p btn-sm" style={{width:'100%'}} disabled={!newEvName||creatingEv} onClick={()=>createEvent(newEvName,newEvDate)}>{creatingEv?'Creating...':'+ Create Event'}</button>
           </div>
         </div>}
       </div>}
-      {nav.map((n,i)=>{if(n.section!==undefined)return <div key={i} className="sb-sec"><div className="sb-sl">{n.section}</div></div>;return <div key={n.id} className="sb-sec"><div className={`ni${page===n.id?' act':''}`} onClick={()=>navClick(n.id)}>{n.icon}<span>{n.label}</span>{n.count!==undefined&&<span className="badge">{n.count}</span>}</div></div>})}
+      {nav.map((n,i)=>{if(n.section!==undefined)return <div key={i} className="sb-sec"><div className="sb-sl">{n.section}</div></div>;return <div key={n.id} className="sb-sec"><div className={`ni${page===n.id?' act':''}`} role="link" tabIndex={0} aria-current={page===n.id?'page':undefined} onClick={()=>navClick(n.id)} onKeyDown={e=>{if(e.key==='Enter')navClick(n.id)}}>{n.icon}<span>{n.label}</span>{n.count!==undefined&&<span className="badge">{n.count}</span>}</div></div>})}
       <div className="sb-footer">
-        <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:6}}><div className="pav" style={{width:30,height:30,minWidth:30,background:'var(--acc2)',fontSize:10}}>{curUser.name?.split(' ').map(w=>w[0]).join('').slice(0,2)}</div><div style={{flex:1,minWidth:0}}><div style={{fontSize:11,fontWeight:600}}>{curUser.name}</div><div className="pd"><RoleBadge role={curUser.role}/></div></div></div>
-        <button className="btn btn-g btn-sm" style={{width:'100%'}} onClick={handleLogout}>{I.logout}<span>Sign Out</span></button>
+        <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:6}}><div className="pav" style={{width:30,height:30,minWidth:30,background:'var(--s3)',color:'var(--t1)',fontSize:11}}>{curUser.name?.split(' ').map(w=>w[0]).join('').slice(0,2)}</div><div style={{flex:1,minWidth:0}}><div style={{fontSize:13,fontWeight:500}}>{curUser.name}</div><div className="pd"><RoleBadge role={curUser.role}/></div></div></div>
+        <ThemeToggle theme={theme} setTheme={setTheme}/><button className="btn btn-s btn-sm" style={{width:'100%',marginTop:8}} onClick={handleLogout}>{I.logout}<span>Sign Out</span></button>
       </div>
     </nav>
     <main className="mn">
-      {page==='dashboard'&&<DashboardPage speakers={speakers} sessions={sessions} attendees={attendees} sTypes={sTypes} event={event} announcements={announcements} ticketTypes={ticketTypes}/>}
+      {page==='dashboard'&&<DashboardPage tracks={tracks} speakers={speakers} sessions={sessions} attendees={attendees} sTypes={sTypes} event={event} announcements={announcements} ticketTypes={ticketTypes}/>}
       {page==='sessions'&&<SessionsPage sessions={sessions} speakers={speakers} setSessions={setSessions} sTypes={sTypes} tags={tags} tracks={tracks} doSave={doSave} documents={documents} setDocuments={setDocuments} attendees={attendees}/>}
       {page==='speakers'&&<SpeakersPage speakers={speakers} sessions={sessions} setSpeakers={setSpeakers} sTypes={sTypes} doSave={doSave}/>}
       {page==='attendees'&&<AttendeesPage attendees={attendees} setAttendees={setAttendees} doSave={doSave} ticketTypes={ticketTypes}/>}
