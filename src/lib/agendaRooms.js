@@ -10,6 +10,7 @@ const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").
 export function agendaRoomsHTML(sorted, speakers, sTypes, tags, c, br, features, dateHeaderStyle) {
   const dates = [...new Set(sorted.map((s) => s.date))];
   const r = parseInt(br) > 8 ? "8px" : br;
+  const css = `<style>.er-head,.er-row{display:grid;grid-template-columns:128px 1fr}.er-row{min-height:84px;border-top:1px solid ${c.border}}.er-blk.agenda-card{position:absolute;top:6px;bottom:6px;padding:6px 8px!important;overflow:hidden;font-size:12px;line-height:1.35;color:${c.text};border-radius:${r}}.er-t{font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.er-m{color:${c.textDim};white-space:nowrap;overflow:hidden;text-overflow:ellipsis}@media(max-width:600px){.er-head,.er-row{grid-template-columns:96px 1fr}}</style>`;
   return dates.map((date) => {
     const ds = sorted.filter((s) => s.date === date && s.startTime && s.endTime);
     if (!ds.length) return "";
@@ -27,14 +28,14 @@ export function agendaRoomsHTML(sorted, speakers, sTypes, tags, c, br, features,
         const sTags = (s.tags || []).map((tid) => (tags || []).find((x) => x.id === tid)).filter(Boolean);
         const spk = (s.speakers || []).map((id) => (speakers || []).find((x) => x.id === id)).filter(Boolean);
         const a = toMin(s.startTime), b = toMin(s.endTime);
-        return `<div class="agenda-card" data-title="${esc(s.title.toLowerCase())}" data-tags="${esc(sTags.map((t) => t.label.toLowerCase()).join(","))}" data-type="${esc(s.type)}" data-breakout="${s.breakoutNum || 0}" data-time="${s.startTime}" title="${esc(s.title)}, ${fmt(s.startTime)} to ${fmt(s.endTime)}" style="position:absolute;top:6px;bottom:6px;left:calc(${pct(a)}% + 2px);width:calc(${pct(b) - pct(a)}% - 4px);background:color-mix(in srgb, ${tc} 16%, ${c.surface});border:1px solid color-mix(in srgb, ${tc} 60%, ${c.surface});border-radius:${r};padding:6px 8px;overflow:hidden;color:${c.text};font-size:12px;line-height:1.35">
-          <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(s.title)}</div>
-          <div style="color:${c.textDim};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${fmt(s.startTime)} – ${fmt(s.endTime)}</div>
-          ${features.showSpeakers && spk.length ? `<div style="color:${c.textDim};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${spk.map((x) => esc(x.name)).join(", ")}</div>` : ""}
+        return `<div data-title="${esc(s.title.toLowerCase())}" data-tags="${esc(sTags.map((t) => t.label.toLowerCase()).join(","))}" data-type="${esc(s.type)}" data-breakout="${s.breakoutNum || 0}" data-time="${s.startTime}" title="${esc(s.title)}, ${fmt(s.startTime)} to ${fmt(s.endTime)}" class="er-blk agenda-card" style="left:calc(${pct(a)}% + 2px);width:calc(${pct(b) - pct(a)}% - 4px);background:color-mix(in srgb, ${tc} 16%, ${c.surface});border:1px solid color-mix(in srgb, ${tc} 60%, ${c.surface})">
+          <div class="er-t">${esc(s.title)}</div>
+          <div class="er-m">${b - a < 90 ? fmt(s.startTime) : fmt(s.startTime) + " – " + fmt(s.endTime)}</div>
+          ${features.showSpeakers && spk.length ? `<div class="er-m">${spk.map((x) => esc(x.name)).join(", ")}</div>` : ""}
         </div>`;
       }).join("");
-      return `<div style="display:grid;grid-template-columns:128px 1fr;min-height:78px;border-top:1px solid ${c.border}"><div style="display:flex;align-items:center;font-size:13px;font-weight:600;color:${c.text};padding-right:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(room)}</div><div style="position:relative;background-image:linear-gradient(to right,${c.border} 1px,transparent 1px);background-size:${hourW}% 100%">${blocks}</div></div>`;
+      return `<div class="er-row"><div style="display:flex;align-items:center;font-size:13px;font-weight:600;color:${c.text};padding-right:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(room)}</div><div style="position:relative;background-image:linear-gradient(to right,${c.border} 1px,transparent 1px);background-size:${hourW}% 100%">${blocks}</div></div>`;
     }).join("");
-    return `<div class="time-slot" style="margin-bottom:28px">${features.showDateHeaders ? `<div style="${dateHeaderStyle}">${dl}</div>` : ""}<div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><div style="min-width:680px"><div style="display:grid;grid-template-columns:128px 1fr;height:26px"><div></div><div style="position:relative">${ticks}</div></div>${rows}</div></div></div>`;
+    return css + `<div class="time-slot" style="margin-bottom:28px">${features.showDateHeaders ? `<div style="${dateHeaderStyle}">${dl}</div>` : ""}<div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><div style="min-width:640px"><div class="er-head" style="height:26px"><div></div><div style="position:relative">${ticks}</div></div>${rows}</div></div></div>`;
   }).join("");
 }

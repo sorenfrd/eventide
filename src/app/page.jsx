@@ -313,7 +313,7 @@ body{font-family:var(--font);font-size:14px;line-height:1.5;background:var(--bg)
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:4px}
 *{scrollbar-width:thin;scrollbar-color:var(--b2) transparent}
 .login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--side);padding:24px 16px}
-.login-shell{width:100%;max-width:880px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:var(--s1);border:1px solid var(--b1);border-radius:12px;overflow:hidden;box-shadow:0 1px 2px var(--shadow),0 12px 32px var(--shadow)}
+.login-shell{width:100%;max-width:880px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:var(--s1);border:1px solid var(--b1);border-radius:12px;overflow:hidden}
 .login-card{padding:40px;min-width:0}
 .login-side{padding:40px;background:var(--side);border-left:1px solid var(--b1);min-width:0;display:flex;flex-direction:column;gap:16px}
 .login-brand{font-size:20px;font-weight:600;letter-spacing:-.02em;display:flex;align-items:center;gap:10px;margin-bottom:28px}
@@ -329,7 +329,7 @@ body{font-family:var(--font);font-size:14px;line-height:1.5;background:var(--bg)
 .demo-row{display:flex;align-items:center;gap:12px;padding:12px 14px;border:none;border-bottom:1px solid var(--b1);background:none;font:inherit;text-align:left;cursor:pointer;color:var(--t1);width:100%}
 .demo-row:last-child{border-bottom:none}.demo-row:hover{background:var(--s2)}
 .demo-row .dr-role{font-weight:500;font-size:13px;min-width:64px}
-.demo-row .dr-cred{flex:1;min-width:0;font-family:var(--mono);font-size:12px;color:var(--t2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.demo-row .dr-cred{flex:1;min-width:0;font-family:var(--mono);font-size:12px;color:var(--t2);overflow-wrap:anywhere;display:flex;flex-wrap:wrap;column-gap:6px}
 .demo-row .dr-go{font-size:12px;color:var(--t2)}
 .app{display:flex;height:100vh;overflow:hidden}
 .sb{width:240px;min-width:240px;background:var(--side);border-right:1px solid var(--b1);display:flex;flex-direction:column;padding:16px 0;overflow-y:auto;flex-shrink:0;transition:transform .2s ease}.sb::-webkit-scrollbar{width:0}
@@ -342,6 +342,7 @@ body{font-family:var(--font);font-size:14px;line-height:1.5;background:var(--bg)
 .ni:hover{color:var(--t1);background:var(--hover)}.ni.act{color:var(--t1);background:var(--active);font-weight:500}
 .ni .badge{margin-left:auto;color:var(--t3);font-size:12px;font-weight:500;min-width:20px;text-align:right}.ni.act .badge{color:var(--t2)}
 .mn{flex:1;min-width:0;overflow-y:auto;padding:32px 40px 48px;background:var(--bg)}
+.ph-acts{display:flex;gap:8px;align-items:center;flex-wrap:nowrap;min-width:0}
 .ph{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:24px;gap:16px;flex-wrap:wrap}
 .pt{font-size:24px;font-weight:600;letter-spacing:-.02em;line-height:1.25}.ps{color:var(--t2);font-size:14px;margin-top:4px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;border-radius:var(--rs);border:1px solid transparent;font-family:var(--font);font-size:13px;font-weight:500;cursor:pointer;transition:background .15s,border-color .15s,color .15s;white-space:nowrap;line-height:1}
@@ -408,12 +409,13 @@ body{font-family:var(--font);font-size:14px;line-height:1.5;background:var(--bg)
 .bar{height:6px;border-radius:3px;background:var(--s2);overflow:hidden}.bar>i{display:block;height:100%;border-radius:3px}
 .dash-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;align-items:start}
 .rt{position:relative}
-.rt-scroll{overflow-x:auto}
+.rt-scroll{overflow-x:auto;scroll-snap-type:x proximity}
+@media(max-width:900px){.rt::after{content:'';position:absolute;top:0;right:0;bottom:0;width:28px;background:linear-gradient(to right,transparent,var(--s1));pointer-events:none}}
 .rt-inner{min-width:860px;padding:4px 18px 16px}
 .rt-axis{display:grid;grid-template-columns:132px 1fr;height:28px;align-items:end}
 .rt-ticks{position:relative;height:100%}
 .rt-tick{position:absolute;bottom:4px;transform:translateX(-50%);font-size:12px;color:var(--t3);white-space:nowrap}
-.rt-row{display:grid;grid-template-columns:132px 1fr;min-height:62px;border-top:1px solid var(--b1)}
+.rt-row{display:grid;grid-template-columns:132px 1fr;min-height:74px;border-top:1px solid var(--b1)}
 .rt-room{display:flex;align-items:center;font-size:13px;font-weight:500;padding-right:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rt-lane{position:relative;background-image:linear-gradient(to right,var(--b1) 1px,transparent 1px);background-size:var(--hour) 100%}
 .rt-blk{position:absolute;top:6px;bottom:6px;border-radius:6px;padding:5px 8px;font-size:12px;line-height:1.3;overflow:hidden;border:1px solid;cursor:default;text-align:left;font-family:var(--font);color:var(--t1);min-width:0}
@@ -430,7 +432,7 @@ button.rt-blk{cursor:pointer}button.rt-blk:hover{filter:brightness(.97)}
 .srow-time{font-size:13px;font-weight:500}.srow-time small{display:block;font-size:12px;color:var(--t3);font-weight:400}
 .srow-title{font-size:14px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .srow-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;font-size:13px;color:var(--t2)}
-.srow-acts{display:flex;gap:2px}
+.srow-acts{display:flex;gap:2px}.srow-acts .danger:hover:not(:disabled){color:var(--err)}.srow-meta .mi{display:inline-flex;align-items:center;gap:4px}.srow-meta .mi svg{width:13px;height:13px;color:var(--t3)}
 @media(max-width:900px){
   .mobile-header{display:flex}
   .sb-overlay.open{display:block}
@@ -439,7 +441,7 @@ button.rt-blk{cursor:pointer}button.rt-blk:hover{filter:brightness(.97)}
   .sb.open{transform:translateX(0)}
   .sgrid{grid-template-columns:repeat(2,1fr)}.cgrid{grid-template-columns:1fr}
   .mn{padding:20px 16px 40px;overflow:visible}
-  .ph{align-items:flex-start}
+  .ph{align-items:flex-start;flex-direction:column}.ph-acts{width:100%}.ph-acts .sbar{flex:1 1 auto}
   .dash-grid{grid-template-columns:1fr}
   .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
   .stat{border-left:none;border-top:1px solid var(--b1)}.stat:nth-child(-n+2){border-top:none}.stat:nth-child(even){border-left:1px solid var(--b1)}
@@ -482,7 +484,7 @@ function LoginScreen({accountsList, onLogin, onRegister}) {
   const side=<aside className="login-side" aria-labelledby="demo-h">
     <div><div className="demo-h" id="demo-h">Demo Accounts:</div><div className="demo-note">Choose a role to fill in its sign-in details.</div></div>
     <div className="demo-list">{demos.map(([r,e,p])=><button key={r} type="button" className="demo-row" onClick={()=>fillDemo(e,p)}>
-      <span className="dr-role">{r}</span><span className="dr-cred">{e} / {p}</span><span className="dr-go" aria-hidden="true">Use</span>
+      <span className="dr-role">{r}</span><span className="dr-cred"><span>{e}</span><span>/ {p}</span></span><span className="dr-go" aria-hidden="true">Use</span>
     </button>)}</div>
     <div className="demo-note">TechForward Summit 2026 · Austin Convention Center, TX</div>
   </aside>;
@@ -650,12 +652,13 @@ function genAgendaHTML(sessions,speakers,event,colors,layout,features,sTypes,tag
       return `<div class="agenda-card" data-title="${s.title.toLowerCase()}" data-tags="${sTags.map(t=>t.label.toLowerCase()).join(',')}" data-type="${s.type}" data-breakout="${s.breakoutNum}" data-time="${s.startTime}" ${clk}${cardCSS}border-radius:${br};padding:${cPad};${features.accentBorder?`border-left:3px solid ${tc};`:''}display:flex;flex-direction:column;height:100%;min-width:0;overflow:hidden;">
         <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">
           <div style="flex:1;min-width:0">
-            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px">
-              ${features.showType?`<span style="font-size:${fs2};font-weight:700;padding:2px 8px;border-radius:12px;background:${tc}22;color:color-mix(in srgb, ${tc} 60%, ${c.text});text-transform:uppercase;letter-spacing:.5px">${td?.label||s.type}</span>`:''}
+            <div style="font-family:${c.fontDisplay};font-size:${fsT};font-weight:600;color:${c.text};line-height:1.3">${s.title}</div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px">
+              ${features.showType?`<span style="font-size:${fs2};font-weight:700;padding:2px 8px;border-radius:12px;background:${tc}22;color:color-mix(in srgb, ${tc} 40%, ${c.text})">${td?.label||s.type}</span>`:''}
               ${features.showTrack&&s.track?`<span style="font-size:${fs2};color:${c.textDim}">${s.track}</span>`:''}
             </div>
             <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:4px">
-              ${sTags.map(t=>`<span style="font-size:10px;font-weight:600;padding:2px 6px;border-radius:10px;background:${t.color}22;color:color-mix(in srgb, ${t.color} 60%, ${c.text})">${t.label}</span>`).join('')}
+              ${sTags.map(t=>`<span style="font-size:10px;font-weight:600;padding:2px 6px;border-radius:10px;background:${t.color}22;color:color-mix(in srgb, ${t.color} 40%, ${c.text})">${t.label}</span>`).join('')}
               ${s.breakoutNum>0?`<span style="font-size:10px;font-weight:600;padding:2px 6px;border-radius:10px;background:${c.accent}15;color:${c.accent}">Breakout ${s.breakoutNum}</span>`:''}
             </div>
           </div>
@@ -677,12 +680,11 @@ function genAgendaHTML(sessions,speakers,event,colors,layout,features,sTypes,tag
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:${secGap}">
         <div style="flex:1;min-width:0">
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px">
-            ${features.showType?`<span style="font-size:${fs2};font-weight:700;padding:2px 8px;border-radius:12px;background:${tc}22;color:color-mix(in srgb, ${tc} 60%, ${c.text});text-transform:uppercase;letter-spacing:.5px">${td?.label||s.type}</span>`:''}
+            ${features.showType?`<span style="font-size:${fs2};font-weight:700;padding:2px 8px;border-radius:12px;background:${tc}22;color:color-mix(in srgb, ${tc} 40%, ${c.text})">${td?.label||s.type}</span>`:''}
             ${features.showTrack&&s.track?`<span style="font-size:${fs2};color:${c.textDim}">${s.track}</span>`:''}
-            ${sTags.map(t=>`<span style="font-size:10px;font-weight:600;padding:2px 6px;border-radius:10px;background:${t.color}22;color:color-mix(in srgb, ${t.color} 60%, ${c.text})">${t.label}</span>`).join('')}
+            ${sTags.map(t=>`<span style="font-size:10px;font-weight:600;padding:2px 6px;border-radius:10px;background:${t.color}22;color:color-mix(in srgb, ${t.color} 40%, ${c.text})">${t.label}</span>`).join('')}
             ${s.breakoutNum>0?`<span style="font-size:10px;font-weight:600;padding:2px 6px;border-radius:10px;background:${c.accent}15;color:${c.accent}">Breakout ${s.breakoutNum}</span>`:''}
           </div>
-          <div style="font-family:${c.fontDisplay};font-size:${fsT};font-weight:600;color:${c.text};line-height:1.3">${s.title}</div>
           ${collapsed}
           ${!pop&&features.enableSignups?signupBtn:''}
         </div>
@@ -698,7 +700,7 @@ function genAgendaHTML(sessions,speakers,event,colors,layout,features,sTypes,tag
 
   const searchBar=features.showSearch?`<div style="margin-bottom:${secGap};position:relative"><input id="agenda-search" type="text" placeholder="Search sessions..." oninput="filterAgenda()" style="width:100%;padding:10px 14px 10px 36px;border-radius:${br};border:1px solid ${c.border};background:${c.surface};color:${c.text};font-family:${c.fontBody};font-size:13px;outline:none"/><svg style="position:absolute;top:50%;left:12px;transform:translateY(-50%);opacity:.4;pointer-events:none" width="14" height="14" fill="none" stroke="${c.text}" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg></div>`:'';
   const sortBar=features.showSort?`<div style="display:flex;gap:6px;margin-bottom:${secGap};flex-wrap:wrap">${['time','title','type'].concat(isConcurrent&&hasConcurrent?['breakout']:[]).map(k=>`<button onclick="sortAgenda('${k}')" style="padding:5px 12px;border-radius:${br};border:1px solid ${c.border};background:${c.surface};color:${c.textDim};font-size:11px;font-weight:600;cursor:pointer;font-family:inherit">By ${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div>`:'';
-  const tagFilter=features.showTagFilter&&(tags||[]).length?`<div style="display:flex;gap:6px;margin-bottom:${secGap};flex-wrap:wrap"><button class="tag-btn" onclick="filterByTag('')" style="padding:4px 10px;border-radius:12px;border:1px solid ${c.border};background:${c.surface};color:${c.textDim};font-size:10px;font-weight:700;cursor:pointer;font-family:inherit">All</button>${(tags||[]).map(t=>`<button class="tag-btn" data-tag="${t.label.toLowerCase()}" onclick="filterByTag('${t.label.toLowerCase()}')" style="padding:4px 10px;border-radius:12px;border:1px solid ${t.color}44;background:${t.color}15;color:color-mix(in srgb, ${t.color} 60%, ${c.text});font-size:10px;font-weight:700;cursor:pointer;font-family:inherit;opacity:.5">${t.label}</button>`).join('')}</div>`:'';
+  const tagFilter=features.showTagFilter&&(tags||[]).length?`<div style="display:flex;gap:6px;margin-bottom:${secGap};flex-wrap:wrap"><button class="tag-btn" onclick="filterByTag('')" style="padding:4px 10px;border-radius:12px;border:1px solid ${c.border};background:${c.surface};color:${c.textDim};font-size:10px;font-weight:700;cursor:pointer;font-family:inherit">All</button>${(tags||[]).map(t=>`<button class="tag-btn" data-tag="${t.label.toLowerCase()}" onclick="filterByTag('${t.label.toLowerCase()}')" style="padding:4px 10px;border-radius:12px;border:1px solid ${t.color}44;background:${t.color}15;color:color-mix(in srgb, ${t.color} 40%, ${c.text});font-size:10px;font-weight:700;cursor:pointer;font-family:inherit">${t.label}</button>`).join('')}</div>`:'';
 
   let bodyHTML='';
   if(layout.layoutMode==='rooms'){
@@ -731,7 +733,7 @@ function genAgendaHTML(sessions,speakers,event,colors,layout,features,sTypes,tag
 var speakerData=${JSON.stringify(speakers.map(sp=>({id:sp.id,name:sp.name,title:sp.title||'',org:sp.org||'',email:sp.email||'',bio:sp.bio||'',photo:sp.photo||'',color:sp.color||'#00BE99',social:sp.social||{}})))};
 var currentTagFilter='';
 function filterAgenda(){var q=(document.getElementById('agenda-search')?.value||'').toLowerCase();document.querySelectorAll('.agenda-card').forEach(function(el){var matchSearch=!q||(el.getAttribute('data-title')||'').includes(q)||(el.getAttribute('data-tags')||'').includes(q);var matchTag=!currentTagFilter||(el.getAttribute('data-tags')||'').includes(currentTagFilter);el.style.display=(matchSearch&&matchTag)?'':'none'});updateSlotVisibility()}
-function filterByTag(tag){currentTagFilter=tag;document.querySelectorAll('.tag-btn').forEach(function(b){b.style.opacity=b.getAttribute('data-tag')===tag||(!tag&&!b.getAttribute('data-tag'))?'1':'.5'});filterAgenda()}
+function filterByTag(tag){currentTagFilter=tag;document.querySelectorAll('.tag-btn').forEach(function(b){b.style.boxShadow=b.getAttribute('data-tag')===tag||(!tag&&!b.getAttribute('data-tag'))?'inset 0 0 0 1.5px currentColor':'none'});filterAgenda()}
 function updateSlotVisibility(){document.querySelectorAll('.time-slot').forEach(function(slot){var cards=slot.querySelectorAll('.agenda-card');var anyVisible=false;cards.forEach(function(c){if(c.style.display!=='none')anyVisible=true});slot.style.display=anyVisible?'':'none'})}
 function sortAgenda(by){var c=document.getElementById('agenda-body');if(!c)return;var cards=[].slice.call(c.querySelectorAll('.agenda-card'));cards.sort(function(a,b){if(by==='title')return(a.getAttribute('data-title')||'').localeCompare(b.getAttribute('data-title')||'');if(by==='type')return(a.getAttribute('data-type')||'').localeCompare(b.getAttribute('data-type')||'');if(by==='breakout')return(parseInt(a.getAttribute('data-breakout'))||0)-(parseInt(b.getAttribute('data-breakout'))||0);return(a.getAttribute('data-time')||'').localeCompare(b.getAttribute('data-time')||'')});cards.forEach(function(x){c.appendChild(x)})}
 function showSpeakerModal(id){
@@ -774,20 +776,20 @@ function RoomTimeline({sessions,tracks,sTypes,speakers,date,onOpen}){
   const hours=Array.from({length:h1-h0+1},(_,i)=>h0+i);
   return <div className="rt"><div className="rt-scroll"><div className="rt-inner" style={{'--hour':`${100/(h1-h0)}%`}}>
     <div className="rt-axis"><div/><div className="rt-ticks">{hours.map((h,i)=><span key={h} className="rt-tick" style={{left:`${i/(h1-h0)*100}%`,transform:i===0?'none':i===hours.length-1?'translateX(-100%)':undefined}}>{hourLabel(h)}</span>)}
-      {showNow&&<span className="rt-now" style={{left:`${pct(nowMin)}%`,top:'100%',height:rooms.length*62}}><em>{fmt12(`${Math.floor(nowMin/60)}:${String(nowMin%60).padStart(2,'0')}`)}</em></span>}</div></div>
+      {showNow&&<span className="rt-now" style={{left:`${pct(nowMin)}%`,top:'100%',height:rooms.length*74}}><em>{fmt12(`${Math.floor(nowMin/60)}:${String(nowMin%60).padStart(2,'0')}`)}</em></span>}</div></div>
     {rooms.map(r=><div key={r} className="rt-row"><div className="rt-room" title={r}>{r}</div><div className="rt-lane">
       {ds.filter(s=>(s.room||'Unassigned')===r).map(s=>{const c=colorOf(s);const a=toMin(s.startTime),b=toMin(s.endTime);const live=showNow&&nowMin>=a&&nowMin<b;
         const spk=(s.speakers||[]).map(id=>(speakers||[]).find(x=>x.id===id)?.name).filter(Boolean).join(', ');
         const style={left:`calc(${pct(a)}% + 2px)`,width:`calc(${pct(b)-pct(a)}% - 4px)`,background:`color-mix(in srgb, ${c} ${live?34:16}%, var(--s1))`,borderColor:`color-mix(in srgb, ${c} 60%, var(--s1))`};
         const label=`${s.title}, ${fmt12(s.startTime)} to ${fmt12(s.endTime)}, ${r}${spk?', '+spk:''}`;
-        const inner=<><b>{s.title}</b><span>{fmt12(s.startTime)} – {fmt12(s.endTime)}</span></>;
+        const inner=<><b>{s.title}</b><span>{b-a<90?fmt12(s.startTime):`${fmt12(s.startTime)} – ${fmt12(s.endTime)}`}</span></>;
         return onOpen?<button key={s.id} type="button" className={`rt-blk${live?' live':''}`} style={style} title={label} aria-label={'Edit '+label} onClick={()=>onOpen(s)}>{inner}</button>:<div key={s.id} className={`rt-blk${live?' live':''}`} style={style} title={label}>{inner}</div>})}
     </div></div>)}
   </div></div></div>;
 }
 function TrackLegend({sessions,tracks}){const used=[...new Set(sessions.map(s=>s.track).filter(Boolean))];return <div className="rt-legend">{used.map(t=><span key={t}><i style={{background:(tracks||[]).find(x=>x.label===t)?.color||'#71717A'}}/>{t}</span>)}</div>}
 
-function DashboardPage({speakers,sessions,attendees,sTypes,event,announcements,ticketTypes,tracks}){
+function DashboardPage({speakers,sessions,attendees,sTypes,event,announcements,ticketTypes,tracks,onNewSession}){
   const ck=attendees.filter(a=>a.checkedIn).length;
   const trackList=[...new Set(sessions.map(s=>s.track).filter(Boolean))];
   const totalSignups=attendees.reduce((s,a)=>s+(a.signups||[]).length,0);
@@ -798,7 +800,7 @@ function DashboardPage({speakers,sessions,attendees,sTypes,event,announcements,t
   const dateStr=event?.date?new Date(event.date+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'}):'';
   const pctCk=attendees.length?Math.round(ck/attendees.length*100):0;
   return <div>
-    <div className="ph"><div><h1 className="pt">Dashboard</h1>{(event?.name||dateStr)&&<div className="ps">{event?.name}{dateStr?' · '+dateStr:''}{event?.location?' · '+event.location:''}</div>}</div></div>
+    <div className="ph"><div><h1 className="pt">{event?.name||'Dashboard'}</h1><div className="ps">{[event?.name?'Dashboard':null,dateStr,event?.location].filter(Boolean).join(' · ')}</div></div>{onNewSession&&<button className="btn btn-p" onClick={onNewSession}>{I.plus} New session</button>}</div>
 
     <div className="stats">
       <div className="stat"><div className="sl">Sessions</div><div className="sv">{sessions.length}</div><div className="ss2">{trackList.length} track{trackList.length!==1?'s':''}</div></div>
@@ -874,8 +876,9 @@ function SpeakersPage({speakers,sessions,setSpeakers,sTypes,doSave}){
   </div>;
 }
 
-function SessionsPage({sessions,speakers,setSessions,sTypes,tags,tracks,doSave,documents,setDocuments,attendees}){
-  const[modal,setModal]=useState(null);const[search,setSearch]=useState('');const[fT,setFT]=useState('all');const[fTy,setFTy]=useState('all');const[view,setView]=useState('list');
+function SessionsPage({sessions,speakers,setSessions,sTypes,tags,tracks,doSave,documents,setDocuments,attendees,autoNew,onAutoNewDone}){
+  const[modal,setModal]=useState(null);
+  useEffect(()=>{if(autoNew){setModal(true);onAutoNewDone?.()}},[autoNew]);const[search,setSearch]=useState('');const[fT,setFT]=useState('all');const[fTy,setFTy]=useState('all');const[view,setView]=useState('list');
   const save=s=>{setSessions(p=>p.find(x=>x.id===s.id)?p.map(x=>x.id===s.id?s:x):[...p,s]);setModal(null);doSave()};
   const del=id=>{setSessions(p=>p.filter(x=>x.id!==id));doSave()};
   const dup=s=>{const ns={...s,id:`ss-${uid()}`,title:s.title+' (Copy)',signups:[]};setSessions(p=>[...p,ns]);doSave()};
@@ -885,7 +888,7 @@ function SessionsPage({sessions,speakers,setSessions,sTypes,tags,tracks,doSave,d
   const sorted=[...fil].sort((a,b)=>a.date===b.date?a.startTime.localeCompare(b.startTime):a.date.localeCompare(b.date));
   const dates=[...new Set(sorted.map(s=>s.date))];
   const trackColor=t=>(tracks||[]).find(x=>x.label===t)?.color;
-  return <div><div className="ph"><div><h1 className="pt">Sessions</h1><div className="ps">{sessions.length} session{sessions.length!==1?'s':''}</div></div><div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}><div className="sbar">{I.search}<input aria-label="Search sessions" placeholder="Search sessions..." value={search} onChange={e=>setSearch(e.target.value)}/></div><button className="btn btn-p" onClick={()=>setModal(true)}>{I.plus} New</button></div></div>
+  return <div><div className="ph"><div><h1 className="pt">Sessions</h1><div className="ps">{sessions.length} session{sessions.length!==1?'s':''}</div></div><div className="ph-acts"><div className="sbar">{I.search}<input aria-label="Search sessions" placeholder="Search sessions..." value={search} onChange={e=>setSearch(e.target.value)}/></div><button className="btn btn-p" onClick={()=>setModal(true)}>{I.plus} New</button></div></div>
     <div style={{display:'flex',gap:12,marginBottom:20,flexWrap:'wrap',alignItems:'center',justifyContent:'space-between'}}>
       <div style={{display:'flex',gap:12,flexWrap:'wrap',alignItems:'center',minWidth:0}}>
         <div className="chips" role="group" aria-label="Filter by track">{trackFilters.map(t=><button key={t} type="button" aria-pressed={fT===t} className={`chip${fT===t?' on':''}`} onClick={()=>setFT(t)}>{t!=='all'&&<i style={{background:trackColor(t)||'var(--t3)'}}/>}{t==='all'?'All Tracks':t}</button>)}</div>
@@ -909,14 +912,14 @@ function SessionsPage({sessions,speakers,setSessions,sTypes,tags,tracks,doSave,d
             <div className="srow-meta">
               <STag type={s.type} types={sTypes}/>
               {s.track&&<span style={{display:'inline-flex',alignItems:'center',gap:6}}>{tcol&&<i style={{width:8,height:8,borderRadius:2,background:tcol,display:'block'}}/>}{s.track}</span>}
-              {s.room&&<span>· {s.room}</span>}
-              {spks.length>0&&<span>· {spks.map(x=>x.name).join(', ')}</span>}
-              {rc>0?<span style={{color:'var(--t1)'}}>· {rc} registered{s.capacity>0?' / '+s.capacity:''}</span>:s.capacity>0?<span>· 0/{s.capacity} registered</span>:null}
+              {s.room&&<span className="mi">{I.mapPin}{s.room}</span>}
+              {spks.length>0&&<span className="mi">{I.mic}{spks.map(x=>x.name).join(', ')}</span>}
+              {rc>0?<span className="mi" style={{color:'var(--t1)'}}>{I.users}{rc} registered{s.capacity>0?' / '+s.capacity:''}</span>:s.capacity>0?<span className="mi">{I.users}0/{s.capacity} registered</span>:null}
             </div>
           </div>
           <div className="srow-acts" onClick={e=>e.stopPropagation()} onKeyDown={e=>e.stopPropagation()}>
             <button className="btn btn-g btn-sm" title="Edit" aria-label={`Edit ${s.title}`} onClick={()=>setModal(s)}>{I.edit}</button><button className="btn btn-g btn-sm" title="Duplicate" aria-label={`Duplicate ${s.title}`} onClick={()=>dup(s)}>{I.copy}</button>
-            <button className="btn btn-g btn-sm" style={{color:'var(--err)'}} title="Delete" aria-label={`Delete ${s.title}`} onClick={()=>del(s.id)}>{I.trash}</button>
+            <button className="btn btn-g btn-sm danger" title="Delete" aria-label={`Delete ${s.title}`} onClick={()=>del(s.id)}>{I.trash}</button>
           </div>
         </div>})}</div></section>})}</>}
     {modal&&<Modal title={modal===true?'Create Session':'Edit Session'} onClose={()=>setModal(null)} wide><SessionForm session={modal===true?null:modal} speakers={speakers} sTypes={sTypes} tags={tags} tracks={tracks} onSave={save} onClose={()=>setModal(null)} documents={documents} setDocuments={setDocuments} doSave={doSave}/></Modal>}
@@ -1426,7 +1429,7 @@ export default function App(){
   const[sessions,setSessions]=useState(SEED_SESSIONS);const[attendees,setAttendees]=useState(SEED_ATTENDEES);
   const[sTypes,setSTypes]=useState(DEFAULT_SESSION_TYPES);const[tags,setTags]=useState(DEFAULT_TAGS);
   const[aC,setAC]=useState(DEFAULT_COLORS);const[aL,setAL]=useState(DEFAULT_LAYOUT);const[aF,setAF]=useState(DEFAULT_FEATURES);
-  const[sidebarOpen,setSidebarOpen]=useState(false);const[theme,setTheme]=useTheme();
+  const[sidebarOpen,setSidebarOpen]=useState(false);const[openNewSession,setOpenNewSession]=useState(false);const[theme,setTheme]=useTheme();
   const[announcements,setAnnouncements]=useState([]);
   const[ticketTypes,setTicketTypes]=useState([{id:'tt-1',label:'VIP',color:'#00BE99'},{id:'tt-2',label:'General',color:'#7B2CBF'},{id:'tt-3',label:'Student',color:'#0096C7'}]);
   const[tracks,setTracks]=useState([{id:'tr-1',label:'Main Stage',color:'#00BE99'},{id:'tr-2',label:'Workshop',color:'#F59E0B'},{id:'tr-3',label:'Technical',color:'#3B82F6'}]);
@@ -1643,8 +1646,8 @@ export default function App(){
       </div>
     </nav>
     <main className="mn">
-      {page==='dashboard'&&<DashboardPage tracks={tracks} speakers={speakers} sessions={sessions} attendees={attendees} sTypes={sTypes} event={event} announcements={announcements} ticketTypes={ticketTypes}/>}
-      {page==='sessions'&&<SessionsPage sessions={sessions} speakers={speakers} setSessions={setSessions} sTypes={sTypes} tags={tags} tracks={tracks} doSave={doSave} documents={documents} setDocuments={setDocuments} attendees={attendees}/>}
+      {page==='dashboard'&&<DashboardPage onNewSession={()=>{setOpenNewSession(true);setPage('sessions')}} tracks={tracks} speakers={speakers} sessions={sessions} attendees={attendees} sTypes={sTypes} event={event} announcements={announcements} ticketTypes={ticketTypes}/>}
+      {page==='sessions'&&<SessionsPage autoNew={openNewSession} onAutoNewDone={()=>setOpenNewSession(false)} sessions={sessions} speakers={speakers} setSessions={setSessions} sTypes={sTypes} tags={tags} tracks={tracks} doSave={doSave} documents={documents} setDocuments={setDocuments} attendees={attendees}/>}
       {page==='speakers'&&<SpeakersPage speakers={speakers} sessions={sessions} setSpeakers={setSpeakers} sTypes={sTypes} doSave={doSave}/>}
       {page==='attendees'&&<AttendeesPage attendees={attendees} setAttendees={setAttendees} doSave={doSave} ticketTypes={ticketTypes}/>}
       {page==='labels'&&<LabelsPage sTypes={sTypes} setSTypes={setSTypes} tags={tags} setTags={setTags} ticketTypes={ticketTypes} setTicketTypes={setTicketTypes} tracks={tracks} setTracks={setTracks} doSave={doSave}/>}
