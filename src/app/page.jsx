@@ -966,7 +966,7 @@ function AgendaPage({sessions,speakers,event,sTypes,tags,aC,setAC,aL,setAL,aF,se
             </div>
 
             <div style={{position:'relative'}}>
-              <pre style={{fontSize:12,fontFamily:"'JetBrains Mono',monospace",color:'var(--acc)',background:'var(--s2)',border:'1px solid var(--b1)',borderRadius:'var(--rs)',padding:'14px 16px',lineHeight:1.7,whiteSpace:'pre-wrap',wordBreak:'break-all',cursor:'pointer'}} onClick={copyEmbed}>{iframeCode}</pre>
+              <pre style={{fontSize:12,fontFamily:'var(--mono)',color:'var(--acc)',background:'var(--s2)',border:'1px solid var(--b1)',borderRadius:'var(--rs)',padding:'14px 16px',lineHeight:1.7,whiteSpace:'pre-wrap',wordBreak:'break-all',cursor:'pointer'}} onClick={copyEmbed}>{iframeCode}</pre>
               <button className="btn btn-p btn-sm" style={{position:'absolute',top:8,right:8}} onClick={copyEmbed}>{copiedEmbed?<>{I.check} Copied!</>:<>{I.copy} Copy Embed Code</>}</button>
             </div>
 
@@ -995,7 +995,7 @@ function AgendaPage({sessions,speakers,event,sTypes,tags,aC,setAC,aL,setAL,aF,se
                 This is a static copy of your current agenda HTML. Unlike the live embed above, this won't auto-update when you make changes — you'd need to re-copy it.
               </div>
               <div style={{display:'flex',justifyContent:'flex-end',marginBottom:8}}><button className="btn btn-s btn-sm" onClick={copyCode}>{copied?<>{I.check} Copied</>:<>{I.copy} Copy HTML</>}</button></div>
-              <div style={{background:'var(--s2)',border:'1px solid var(--b1)',borderRadius:'var(--rs)',padding:16,maxHeight:400,overflow:'auto'}}><pre style={{fontSize:12,fontFamily:"'JetBrains Mono',monospace",color:'var(--t2)',whiteSpace:'pre-wrap',wordBreak:'break-all',lineHeight:1.5}}>{html}</pre></div>
+              <div style={{background:'var(--s2)',border:'1px solid var(--b1)',borderRadius:'var(--rs)',padding:16,maxHeight:400,overflow:'auto'}}><pre style={{fontSize:12,fontFamily:'var(--mono)',color:'var(--t2)',whiteSpace:'pre-wrap',wordBreak:'break-all',lineHeight:1.5}}>{html}</pre></div>
             </>}
           </div>
         </div>}
