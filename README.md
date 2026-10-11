@@ -1,37 +1,64 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Eventide
 
-## Getting Started
+An event management platform for conferences and summits. Organizers run the whole event (sessions, speakers, attendees, tracks, tickets, announcements and documents) and publish an embeddable public agenda. Speakers and attendees get their own views.
 
-First, run the development server:
+**Live demo: [eventide-amber.vercel.app](https://eventide-amber.vercel.app)**. Pick a role on the sign-in screen to explore a two-day sample event, TechForward Summit 2026. The demo data resets every night.
+
+![Organizer dashboard with the room-by-room schedule](docs/screenshots/dashboard.png)
+
+## What you can try
+
+| Role | What they see |
+|---|---|
+| **Organizer** | Dashboard with registrations, check-in, tickets and capacity alerts; full editing of sessions, speakers and attendees; Agenda Builder with live preview and embed code; team management |
+| **Editor** | Content editing without team settings |
+| **Speaker** | Their own sessions and profile |
+| **Attendee** | The agenda, session sign-ups and a personal schedule |
+
+| Sessions, with list and timeline views | Public agenda, by room | Attendee schedule on a phone |
+|---|---|---|
+| ![Sessions list](docs/screenshots/sessions.png) | ![Public agenda by room](docs/screenshots/agenda-rooms.png) | ![Attendee schedule on mobile](docs/screenshots/attendee-mobile.png) |
+
+## How it's built
+
+- **Next.js 16 and React 19.** The app is a single client-rendered page; the public agenda embed is a server route (`/api/agenda/[acctId]`) that returns standalone HTML for any host site.
+- **Supabase Auth** for sign-in and registration. No passwords are stored in application tables; a person's profile is matched to their sign-in by email.
+- **Row Level Security on every table.** Anonymous requests can read nothing, each client account sees only its own data, and only account admins or the platform owner can add users or change roles; a trigger stops people promoting themselves. The access-check helpers live in a private schema the API doesn't expose. See [`db/`](db).
+- **Atomic saves with conflict detection.** Saving an event goes through one Postgres function, `save_event`, which replaces the event's data in a single transaction, so a failure changes nothing. Each event carries a version number, so if two people edit at once the later save is refused rather than silently overwriting the other person's work.
+- **Multi-tenant.** A platform owner manages client accounts; each account runs its own events and team.
+- **A demo that maintains itself.** A `pg_cron` job rebuilds the sample event nightly, so visitors can edit freely.
+
+## Design
+
+The interface follows the conventions of tools like Stripe Dashboard, Linear and Vercel: neutral surfaces, one typeface (Geist) with tabular figures, and colour reserved for data such as tracks, session types and states. Light and dark themes come from a single set of design tokens.
+
+The one deliberate signature is the **room timeline**: each room is a row across the day and every session is a block whose width matches its real duration. It appears on the dashboard, as the Timeline view of the sessions list, and as the "By room" layout of the public agenda. The design system is documented in [`DESIGN.md`](DESIGN.md).
+
+## Run it locally
 
 ```bash
+npm install
+cp .env.example .env.local   # then fill in your Supabase project values
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The app needs a Supabase project. [`docs/supabase-setup.md`](docs/supabase-setup.md) walks through creating the sign-in users, running the SQL in `db/` in order, and the three environment variables:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Variable | Purpose |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Your project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | The publishable (or legacy anon) key; safe in the browser because of RLS |
+| `SUPABASE_SECRET_KEY` | Server-only key used by the public agenda embed |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Project layout
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
-# eventide
+```
+src/app/page.jsx                     The application (all screens)
+src/app/api/agenda/[acctId]/route.js Public agenda embed
+src/lib/agendaRooms.js               "By room" agenda layout, shared by preview and embed
+db/01-schema.sql                     Tables and Row Level Security
+db/02-demo-data.sql                  Minimal demo data (superseded by 05)
+db/03-hardening.sql                  Private helper schema, pinned search paths
+db/04-save-event.sql                 Atomic, versioned event saves
+db/05-demo-reset.sql                 Full demo content and the nightly reset job
+```
