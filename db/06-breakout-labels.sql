@@ -19,6 +19,17 @@ begin
 end $$;
 update public.sessions set breakout_num = '' where breakout_num = '0';
 
+-- Older inserts (including the nightly demo reset) may still write 0 for "no breakout".
+create or replace function private.blank_zero_breakout() returns trigger
+language plpgsql set search_path = '' as $f$
+begin
+  if new.breakout_num is null or trim(new.breakout_num) = '0' then new.breakout_num := ''; end if;
+  return new;
+end $f$;
+drop trigger if exists sessions_blank_zero_breakout on public.sessions;
+create trigger sessions_blank_zero_breakout before insert or update on public.sessions
+  for each row execute function private.blank_zero_breakout();
+
 -- Same function as db/04-save-event.sql, with text breakouts and tolerant numbers.
 create or replace function public.save_event(p_account text, p_event text, p_version int, p_data jsonb)
 returns int
@@ -32,8 +43,11 @@ begin
     raise exception 'You do not have access to this account' using errcode = '42501';
   end if;
 
-  select version into v_cur from public.events where id = p_event and account_id = p_account for update;
-  if not found then
+  -- Lock the event row, then read its version. (Written without SELECT ... INTO so
+  -- the Supabase editor doesn't mistake it for creating a table.)
+  perform 1 from public.events where id = p_event and account_id = p_account for update;
+  v_cur := (select version from public.events where id = p_event and account_id = p_account);
+  if v_cur is null then
     insert into public.events (id, account_id) values (p_event, p_account);
     v_cur := 0;
   elsif p_version is not null and p_version <> v_cur then
