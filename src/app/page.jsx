@@ -366,8 +366,10 @@ button.rt-blk{cursor:pointer}button.rt-blk:hover{filter:brightness(.97)}
 // ═══ LOGIN ═══
 const THEME_ICONS={system:<svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>,light:<svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>,dark:<svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>};
 function useTheme(){const[theme,setTheme]=useState('system');
-  useEffect(()=>{try{const t=localStorage.getItem('eventide_theme');if(t==='light'||t==='dark')setTheme(t)}catch(e){}},[]);
-  useEffect(()=>{const r=document.documentElement;if(theme==='system')delete r.dataset.theme;else r.dataset.theme=theme;try{localStorage.setItem('eventide_theme',theme)}catch(e){}},[theme]);
+  // Read the saved theme after mount so the server render and first client render match.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(()=>{try{const t=localStorage.getItem('eventide_theme');if(t==='light'||t==='dark')setTheme(t)}catch{}},[]);
+  useEffect(()=>{const r=document.documentElement;if(theme==='system')delete r.dataset.theme;else r.dataset.theme=theme;try{localStorage.setItem('eventide_theme',theme)}catch{}},[theme]);
   return[theme,setTheme]}
 function ThemeToggle({theme,setTheme}){return <div className="tabs" role="radiogroup" aria-label="Theme" style={{width:'100%'}}>{[['system','System'],['light','Light'],['dark','Dark']].map(([k,l])=><button key={k} type="button" role="radio" aria-checked={theme===k} className={`tab${theme===k?' act':''}`} style={{flex:1,justifyContent:'center',height:26}} onClick={()=>setTheme(k)} title={l}>{THEME_ICONS[k]}<span className="sr-only">{l}</span></button>)}</div>}
 function Brand({size=16}){return <span style={{display:'inline-flex',alignItems:'center',gap:8,fontWeight:600,fontSize:size,letterSpacing:'-.02em'}}><span className="login-mark" aria-hidden="true" style={{width:size+8,height:size+8,fontSize:size-3,borderRadius:6}}>E</span>Eventide</span>}
@@ -468,7 +470,7 @@ function SpeakerPopout({speaker,onClose}){
 
 // ═══ FORMS ═══
 function SpeakerForm({speaker,onSave,onClose}){
-  const[f,setF]=useState(speaker||{name:'',title:'',org:'',email:'',bio:'',photo:null,color:AVATAR_COLORS[Math.floor(Math.random()*AVATAR_COLORS.length)],social:{twitter:'',linkedin:'',website:'',youtube:'',instagram:'',facebook:'',tiktok:'',github:''}});
+  const[f,setF]=useState(()=>speaker||{name:'',title:'',org:'',email:'',bio:'',photo:null,color:AVATAR_COLORS[Math.floor(Math.random()*AVATAR_COLORS.length)],social:{twitter:'',linkedin:'',website:'',youtube:'',instagram:'',facebook:'',tiktok:'',github:''}});
   const set=(k,v)=>setF(p=>({...p,[k]:v}));const setSoc=(k,v)=>setF(p=>({...p,social:{...(p.social||{}),[k]:v}}));
   return <><div style={{display:'flex',gap:20,alignItems:'flex-start',marginBottom:16,flexWrap:'wrap'}}><PhotoUpload photo={f.photo} onChange={v=>set('photo',v)}/><div style={{flex:1,minWidth:200}}><div className="fg"><label className="fl">Name *</label><input className="fi" value={f.name} onChange={e=>set('name',e.target.value)}/></div><div className="fg"><label className="fl">Title</label><input className="fi" value={f.title} onChange={e=>set('title',e.target.value)}/></div></div></div>
     <div className="frow"><div className="fg"><label className="fl">Org</label><input className="fi" value={f.org} onChange={e=>set('org',e.target.value)}/></div><div className="fg"><label className="fl">Email</label><input className="fi" value={f.email} onChange={e=>set('email',e.target.value)}/></div></div>
@@ -829,8 +831,8 @@ function SpeakersPage({speakers,sessions,setSpeakers,sTypes,doSave}){
 }
 
 function SessionsPage({sessions,speakers,setSessions,sTypes,tags,tracks,doSave,documents,setDocuments,attendees,autoNew,onAutoNewDone,isDemo}){
-  const[modal,setModal]=useState(null);
-  useEffect(()=>{if(autoNew){setModal(true);onAutoNewDone?.()}},[autoNew]);const[search,setSearch]=useState('');const[fT,setFT]=useState('all');const[fTy,setFTy]=useState('all');const[view,setView]=useState('list');
+  const[modal,setModal]=useState(()=>autoNew?true:null);
+  useEffect(()=>{if(autoNew)onAutoNewDone?.()},[autoNew,onAutoNewDone]);const[search,setSearch]=useState('');const[fT,setFT]=useState('all');const[fTy,setFTy]=useState('all');const[view,setView]=useState('list');
   const save=s=>{setSessions(p=>p.find(x=>x.id===s.id)?p.map(x=>x.id===s.id?s:x):[...p,s]);setModal(null);doSave()};
   const del=id=>{setSessions(p=>p.filter(x=>x.id!==id));doSave()};
   const dup=s=>{const ns={...s,id:`ss-${uid()}`,title:s.title+' (Copy)',signups:[]};setSessions(p=>[...p,ns]);doSave()};
@@ -993,7 +995,7 @@ function AgendaPage({sessions,speakers,event,sTypes,tags,aC,setAC,aL,setAL,aF,se
             </div>
             {showRawHTML&&<>
               <div style={{fontSize:11,color:'var(--t3)',marginBottom:10,lineHeight:1.5}}>
-                This is a static copy of your current agenda HTML. Unlike the live embed above, this won't auto-update when you make changes — you'd need to re-copy it.
+                This is a static copy of your current agenda HTML. Unlike the live embed above, this won’t auto-update when you make changes — you’d need to re-copy it.
               </div>
               <div style={{display:'flex',justifyContent:'flex-end',marginBottom:8}}><button className="btn btn-s btn-sm" onClick={copyCode}>{copied?<>{I.check} Copied</>:<>{I.copy} Copy HTML</>}</button></div>
               <div style={{background:'var(--s2)',border:'1px solid var(--b1)',borderRadius:'var(--rs)',padding:16,maxHeight:400,overflow:'auto'}}><pre style={{fontSize:12,fontFamily:'var(--mono)',color:'var(--t2)',whiteSpace:'pre-wrap',wordBreak:'break-all',lineHeight:1.5}}>{html}</pre></div>
@@ -1484,7 +1486,8 @@ export default function App(){
   },[curAcct,curEventId,accountsList]);
   useEffect(()=>{if(saveCount>0)runSave()},[saveCount]);
 
-  const handleLogin=async(user,acct,restore)=>{setCurUser(user);setCurAcct(acct);
+  const handleLogin=async(user,acct,restore)=>{setDataLoading(true);setCurUser(user);setCurAcct(acct);
+    try{
     const { data: evList } = await sb.from('events').select('*').eq('account_id', acct.id).order('date', { ascending: true });
     const evts = evList || [];
     setEventsList(evts);
@@ -1492,6 +1495,7 @@ export default function App(){
     const evId = (savedEvId && evts.find(e=>e.id===savedEvId)) ? savedEvId : (evts[0]?.id || '');
     setCurEventId(evId);
     if(evId){localStorage.setItem('eventide_curEventId', evId);await loadAcct(acct, evId);}else applyData(null);
+    }finally{setDataLoading(false)}
     setPage(user.role==='attendee'||user.role==='speaker'?'my-schedule':user.role==='owner'&&!evts.length?'accounts':'dashboard')};
   // A signed-in Supabase user is matched to their Eventide profile by email.
   // A person who registered while email confirmation was pending gets their
@@ -1581,7 +1585,7 @@ export default function App(){
     </nav>
     <main className="mn" aria-busy={dataLoading}>
       {saveError&&<div className="save-banner" role="alert"><span>{saveError==='conflict'?'Someone else changed this event, so your last change was not saved. Reload to get the latest version.':'Your last change could not be saved. It is still on this screen; try again.'}</span>{saveError==='conflict'?<button className="btn btn-s btn-sm" onClick={()=>loadAcct(curAcct,curEventId)}>Reload event</button>:<button className="btn btn-s btn-sm" onClick={()=>doSave()}>Try again</button>}</div>}
-      {dataLoading?<div className="panel-empty" role="status" style={{padding:"64px 20px"}}>Loading event data…</div>:loadError?<div className="panel" role="alert"><div className="panel-empty" style={{padding:"48px 20px"}}><div style={{fontSize:15,fontWeight:600,color:"var(--t1)",marginBottom:4}}>Couldn't load this event</div><div style={{marginBottom:16}}>Eventide couldn't reach the database. Nothing has been changed; editing is paused until the event loads.</div><button className="btn btn-p" onClick={()=>loadAcct(curAcct,curEventId)}>Try again</button></div></div>:<>
+      {dataLoading?<div className="panel-empty" role="status" style={{padding:"64px 20px"}}>Loading event data…</div>:loadError?<div className="panel" role="alert"><div className="panel-empty" style={{padding:"48px 20px"}}><div style={{fontSize:15,fontWeight:600,color:"var(--t1)",marginBottom:4}}>Couldn’t load this event</div><div style={{marginBottom:16}}>Eventide couldn’t reach the database. Nothing has been changed; editing is paused until the event loads.</div><button className="btn btn-p" onClick={()=>loadAcct(curAcct,curEventId)}>Try again</button></div></div>:<>
       {page==='dashboard'&&<DashboardPage isDemo={curAcct?.id==='acct-demo'} onNewSession={()=>{setOpenNewSession(true);setPage('sessions')}} tracks={tracks} speakers={speakers} sessions={sessions} attendees={attendees} sTypes={sTypes} event={event} announcements={announcements} ticketTypes={ticketTypes}/>}
       {page==='sessions'&&<SessionsPage isDemo={curAcct?.id==='acct-demo'} autoNew={openNewSession} onAutoNewDone={()=>setOpenNewSession(false)} sessions={sessions} speakers={speakers} setSessions={setSessions} sTypes={sTypes} tags={tags} tracks={tracks} doSave={doSave} documents={documents} setDocuments={setDocuments} attendees={attendees}/>}
       {page==='speakers'&&<SpeakersPage speakers={speakers} sessions={sessions} setSpeakers={setSpeakers} sTypes={sTypes} doSave={doSave}/>}
