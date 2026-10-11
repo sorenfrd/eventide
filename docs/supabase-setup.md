@@ -17,8 +17,11 @@ Do steps 1–3 first; they don't affect the running site. Steps 4 and 5 switch t
 site over and should be done back to back, because the old code can't sign in
 once the new schema is in place.
 
-1. **Turn off email confirmation** so demo visitors can register instantly:
-   Authentication → Sign In / Providers → Email → switch off **Confirm email** → Save.
+1. **Email confirmation** (Authentication → Sign In / Providers → Email → **Confirm email**):
+   leave it **on** to make people verify their address when they register; they get their
+   attendee profile on first sign-in. Turn it off only if you want instant demo registration.
+   Supabase's built-in mailer sends only a few emails per hour; add your own SMTP under
+   Authentication → Emails before real launch.
 2. **Create the sign-in users**: Authentication → Users → Add user → Create new user.
    Tick **Auto Confirm User** for each:
    - `owner@eventide.io`: a strong password only you know (this account manages every client)

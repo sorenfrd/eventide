@@ -1439,7 +1439,7 @@ export default function App(){
 
   useEffect(()=>{(async()=>{
     try{
-      if(sb){const{data:{session}}=await sb.auth.getSession();if(session?.user?.email)await startSession(session.user.email,true);}
+      if(sb){const{data:{session}}=await sb.auth.getSession();if(session?.user?.email)await startSession(session.user.email,true,session.user.user_metadata);}
     }catch(e){console.error('restore session error:',e)}
     setLoaded(true);
   })()},[]);
@@ -1489,24 +1489,27 @@ export default function App(){
     if(evId){localStorage.setItem('eventide_curEventId', evId);await loadAcct(acct, evId);}else applyData(null);
     setPage(user.role==='attendee'||user.role==='speaker'?'my-schedule':user.role==='owner'&&!evts.length?'accounts':'dashboard')};
   // A signed-in Supabase user is matched to their Eventide profile by email.
-  const startSession=async(email,restore)=>{
+  // A person who registered while email confirmation was pending gets their
+  // attendee profile on first sign-in (meta carries the name they registered with).
+  const startSession=async(email,restore,meta,retried)=>{
     const al=await loadAccounts();setAccountsList(al||[]);
     const em=(email||'').trim().toLowerCase();
     for(const acct of (al||[])){const user=acct.users.find(u=>(u.email||'').toLowerCase()===em);if(user){await handleLogin(user,acct,restore);return null;}}
+    if(meta?.name&&!retried){const r=await sb.rpc('register_attendee',{p_name:meta.name,p_phone:meta.phone||''});if(!r.error)return await startSession(email,restore,meta,true);}
     await sb.auth.signOut();
     return 'This email has no Eventide profile yet. Ask your event admin to invite you, or register as an attendee.';
   };
   const signIn=async(email,pw)=>{
     if(!sb)return 'Eventide is not connected to a database.';
-    const{error}=await sb.auth.signInWithPassword({email:email.trim(),password:pw});
-    if(error)return error.message==='Invalid login credentials'?'Invalid email or password':error.message;
-    return await startSession(email);
+    const{data,error}=await sb.auth.signInWithPassword({email:email.trim(),password:pw});
+    if(error)return error.message==='Invalid login credentials'?'Invalid email or password':error.message==='Email not confirmed'?'Confirm your email first: check your inbox for the link.':error.message;
+    return await startSession(email,false,data.user?.user_metadata);
   };
   const register=async(reg)=>{
     if(!sb)return 'Eventide is not connected to a database.';
-    const{data,error}=await sb.auth.signUp({email:reg.email.trim(),password:reg.password,options:{data:{name:reg.name}}});
+    const{data,error}=await sb.auth.signUp({email:reg.email.trim(),password:reg.password,options:{data:{name:reg.name,phone:reg.phone||''}}});
     if(error)return error.message;
-    if(!data.session)return 'Check your inbox to confirm your email, then sign in.';
+    if(!data.session)return 'Almost done: check your inbox for a confirmation link, then sign in here.';
     const r=await sb.rpc('register_attendee',{p_name:reg.name,p_phone:reg.phone||''});
     if(r.error)return r.error.message;
     return await startSession(reg.email);
