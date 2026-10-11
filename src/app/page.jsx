@@ -527,7 +527,7 @@ function genAgendaHTML(sessions,speakers,event,colors,layout,features,sTypes,tag
   }[layout.cardStyle]||`background:${c.surface};border:1px solid ${c.border};`;
 
   const spkInline=(sids)=>sids.map(sid=>{const sp=speakers.find(x=>x.id===sid);if(!sp)return '';
-    const ph=sp.photo?`<img src="${sp.photo}" style="width:28px;height:28px;min-width:28px;border-radius:50%;object-fit:cover;display:block"/>`:`<div style="width:28px;height:28px;min-width:28px;border-radius:50%;background:${sp.color};display:flex;align-items:center;justify-content:center;font-weight:700;font-size:10px;color:#fff;flex-shrink:0">${sp.name.split(' ').map(w=>w[0]).join('').slice(0,2)}</div>`;
+    const ph=sp.photo?`<img src="${sp.photo}" style="width:28px;height:28px;min-width:28px;border-radius:50%;object-fit:cover;display:block"/>`:`<div style="width:28px;height:28px;min-width:28px;border-radius:50%;background:${sp.color};display:flex;align-items:center;justify-content:center;font-weight:700;font-size:11px;color:#fff;flex-shrink:0">${sp.name.split(' ').map(w=>w[0]).join('').slice(0,2)}</div>`;
     return `<div style="display:inline-flex;align-items:center;gap:6px;margin-top:4px;margin-right:10px;cursor:pointer" onclick="event.stopPropagation();showSpeakerModal('${sp.id}')">${ph}<span style="font-size:${fs1};color:${c.text};font-weight:500;text-decoration:underline;text-decoration-color:${c.accent}40;text-underline-offset:2px">${sp.name}</span></div>`;}).join('');
 
   const spkFull=(sids)=>sids.map(sid=>{const sp=speakers.find(x=>x.id===sid);if(!sp)return '';
@@ -564,14 +564,14 @@ function genAgendaHTML(sessions,speakers,event,colors,layout,features,sTypes,tag
               ${features.showTrack&&s.track?`<span style="font-size:${fs2};color:${c.textDim}">${s.track}</span>`:''}
             </div>
             <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:4px">
-              ${sTags.map(t=>`<span style="font-size:10px;font-weight:600;padding:2px 6px;border-radius:10px;background:${t.color}22;color:color-mix(in srgb, ${t.color} 40%, ${c.text})">${t.label}</span>`).join('')}
-              ${s.breakoutNum>0?`<span style="font-size:10px;font-weight:600;padding:2px 6px;border-radius:10px;background:${c.accent}15;color:${c.accent}">Breakout ${s.breakoutNum}</span>`:''}
+              ${sTags.map(t=>`<span style="font-size:11px;font-weight:600;padding:2px 6px;border-radius:10px;background:${t.color}22;color:color-mix(in srgb, ${t.color} 40%, ${c.text})">${t.label}</span>`).join('')}
+              ${s.breakoutNum>0?`<span style="font-size:11px;font-weight:600;padding:2px 6px;border-radius:10px;background:${c.accent}15;color:${c.accent}">Breakout ${s.breakoutNum}</span>`:''}
             </div>
           </div>
           <div style="text-align:right;flex-shrink:0;white-space:nowrap">
             <div style="font-size:${fs0};font-weight:600;color:${c.text}">${fmt12(s.startTime)} – ${fmt12(s.endTime)}</div>
             ${features.showRoom&&s.room?`<div style="font-size:${fs2};color:${c.textDim};margin-top:2px">${s.room}</div>`:''}
-            ${pop?`<div class="s-h" style="font-size:9px;color:${c.accent};margin-top:4px">Click for details</div>`:''}
+            ${pop?`<div class="s-h" style="font-size:11px;color:${c.accent};margin-top:4px">Click for details</div>`:''}
           </div>
         </div>
         <div style="font-family:${c.fontDisplay};font-size:${fsT};font-weight:600;color:${c.text};line-height:1.25;margin:6px 0 4px">${s.title}</div>
@@ -589,8 +589,8 @@ function genAgendaHTML(sessions,speakers,event,colors,layout,features,sTypes,tag
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;margin-bottom:2px">
             ${features.showType?`<span style="font-size:${fs2};font-weight:700;padding:2px 8px;border-radius:12px;background:${tc}22;color:color-mix(in srgb, ${tc} 40%, ${c.text})">${td?.label||s.type}</span>`:''}
             ${features.showTrack&&s.track?`<span style="font-size:${fs2};color:${c.textDim}">${s.track}</span>`:''}
-            ${sTags.map(t=>`<span style="font-size:10px;font-weight:600;padding:2px 6px;border-radius:10px;background:${t.color}22;color:color-mix(in srgb, ${t.color} 40%, ${c.text})">${t.label}</span>`).join('')}
-            ${s.breakoutNum>0?`<span style="font-size:10px;font-weight:600;padding:2px 6px;border-radius:10px;background:${c.accent}15;color:${c.accent}">Breakout ${s.breakoutNum}</span>`:''}
+            ${sTags.map(t=>`<span style="font-size:11px;font-weight:600;padding:2px 6px;border-radius:10px;background:${t.color}22;color:color-mix(in srgb, ${t.color} 40%, ${c.text})">${t.label}</span>`).join('')}
+            ${s.breakoutNum>0?`<span style="font-size:11px;font-weight:600;padding:2px 6px;border-radius:10px;background:${c.accent}15;color:${c.accent}">Breakout ${s.breakoutNum}</span>`:''}
           </div>
           ${collapsed}
           ${!pop&&features.enableSignups?signupBtn:''}
@@ -598,7 +598,7 @@ function genAgendaHTML(sessions,speakers,event,colors,layout,features,sTypes,tag
         <div style="text-align:right;flex-shrink:0">
           <div style="font-size:${fs0};font-weight:600;color:${c.text};white-space:nowrap">${fmt12(s.startTime)} – ${fmt12(s.endTime)}</div>
           ${features.showRoom&&s.room?`<div style="font-size:${fs2};color:${c.textDim};margin-top:2px">${s.room}</div>`:''}
-          ${pop?`<div class="s-h" style="font-size:9px;color:${c.accent};margin-top:4px">Click for details</div>`:''}
+          ${pop?`<div class="s-h" style="font-size:11px;color:${c.accent};margin-top:4px">Click for details</div>`:''}
         </div>
       </div>
       ${expanded}
@@ -607,7 +607,7 @@ function genAgendaHTML(sessions,speakers,event,colors,layout,features,sTypes,tag
 
   const searchBar=features.showSearch?`<div style="margin-bottom:${secGap};position:relative"><input id="agenda-search" type="text" placeholder="Search sessions..." oninput="filterAgenda()" style="width:100%;padding:10px 14px 10px 36px;border-radius:${br};border:1px solid ${c.border};background:${c.surface};color:${c.text};font-family:${c.fontBody};font-size:13px;outline:none"/><svg style="position:absolute;top:50%;left:12px;transform:translateY(-50%);opacity:.4;pointer-events:none" width="14" height="14" fill="none" stroke="${c.text}" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg></div>`:'';
   const sortBar=features.showSort?`<div style="display:flex;gap:6px;margin-bottom:${secGap};flex-wrap:wrap">${['time','title','type'].concat(isConcurrent&&hasConcurrent?['breakout']:[]).map(k=>`<button onclick="sortAgenda('${k}')" style="padding:5px 12px;border-radius:${br};border:1px solid ${c.border};background:${c.surface};color:${c.textDim};font-size:11px;font-weight:600;cursor:pointer;font-family:inherit">By ${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div>`:'';
-  const tagFilter=features.showTagFilter&&(tags||[]).length?`<div style="display:flex;gap:6px;margin-bottom:${secGap};flex-wrap:wrap"><button class="tag-btn" onclick="filterByTag('')" style="padding:4px 10px;border-radius:12px;border:1px solid ${c.border};background:${c.surface};color:${c.textDim};font-size:10px;font-weight:700;cursor:pointer;font-family:inherit">All</button>${(tags||[]).map(t=>`<button class="tag-btn" data-tag="${t.label.toLowerCase()}" onclick="filterByTag('${t.label.toLowerCase()}')" style="padding:4px 10px;border-radius:12px;border:1px solid ${t.color}44;background:${t.color}15;color:color-mix(in srgb, ${t.color} 40%, ${c.text});font-size:10px;font-weight:700;cursor:pointer;font-family:inherit">${t.label}</button>`).join('')}</div>`:'';
+  const tagFilter=features.showTagFilter&&(tags||[]).length?`<div style="display:flex;gap:6px;margin-bottom:${secGap};flex-wrap:wrap"><button class="tag-btn" onclick="filterByTag('')" style="padding:4px 10px;border-radius:12px;border:1px solid ${c.border};background:${c.surface};color:${c.textDim};font-size:11px;font-weight:700;cursor:pointer;font-family:inherit">All</button>${(tags||[]).map(t=>`<button class="tag-btn" data-tag="${t.label.toLowerCase()}" onclick="filterByTag('${t.label.toLowerCase()}')" style="padding:4px 10px;border-radius:12px;border:1px solid ${t.color}44;background:${t.color}15;color:color-mix(in srgb, ${t.color} 40%, ${c.text});font-size:11px;font-weight:700;cursor:pointer;font-family:inherit">${t.label}</button>`).join('')}</div>`:'';
 
   let bodyHTML='';
   if(layout.layoutMode==='rooms'){
@@ -649,7 +649,7 @@ function showSpeakerModal(id){
   var platforms=[{k:'linkedin',l:'LinkedIn',i:'in'},{k:'twitter',l:'Twitter/X',i:'𝕏'},{k:'youtube',l:'YouTube',i:'▶'},{k:'instagram',l:'Instagram',i:'📷'},{k:'facebook',l:'Facebook',i:'f'},{k:'tiktok',l:'TikTok',i:'♪'},{k:'github',l:'GitHub',i:'⌨'},{k:'website',l:'Website',i:'🌐'}];
   var soc=sp.social||{};var links=platforms.filter(function(p){return soc[p.k]}).map(function(p){var url=soc[p.k];if(url.indexOf('http')!==0)url='https://'+url;return '<a href="'+url+'" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:14px;font-size:11px;font-weight:600;text-decoration:none;background:${c.accent}18;color:${c.accent};border:1px solid ${c.accent}33">'+p.i+' '+p.l+'</a>'}).join(' ');
   var ph=sp.photo?'<img src="'+sp.photo+'" style="width:64px;height:64px;border-radius:50%;object-fit:cover"/>':'<div style="width:64px;height:64px;border-radius:50%;background:'+sp.color+';display:flex;align-items:center;justify-content:center;font-weight:700;font-size:20px;color:#fff">'+sp.name.split(' ').map(function(w){return w[0]}).join('').slice(0,2)+'</div>';
-  var html='<div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap">'+ph+'<div style="flex:1;min-width:160px"><div style="font-size:18px;font-weight:700;color:${c.text}">'+sp.name+'</div>'+(sp.title?'<div style="font-size:13px;color:${c.accent};font-weight:600;margin-top:2px">'+sp.title+'</div>':'')+(sp.org?'<div style="font-size:12px;color:${c.textDim}">'+sp.org+'</div>':'')+'</div><button onclick="closeSpeakerModal()" style="background:none;border:none;color:${c.textDim};font-size:20px;cursor:pointer;padding:4px">&times;</button></div>'+(sp.bio?'<div style="font-size:13px;color:${c.textDim};line-height:1.7;margin-top:14px;padding:12px;background:${c.surface2};border-radius:10px">'+sp.bio+'</div>':'')+(links?'<div style="margin-top:14px"><div style="font-size:10px;font-weight:700;color:${c.textDim};text-transform:uppercase;letter-spacing:1px;margin-bottom:6px">Connect</div><div style="display:flex;flex-wrap:wrap;gap:6px">'+links+'</div></div>':'');
+  var html='<div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap">'+ph+'<div style="flex:1;min-width:160px"><div style="font-size:18px;font-weight:700;color:${c.text}">'+sp.name+'</div>'+(sp.title?'<div style="font-size:13px;color:${c.accent};font-weight:600;margin-top:2px">'+sp.title+'</div>':'')+(sp.org?'<div style="font-size:12px;color:${c.textDim}">'+sp.org+'</div>':'')+'</div><button onclick="closeSpeakerModal()" style="background:none;border:none;color:${c.textDim};font-size:20px;cursor:pointer;padding:4px">&times;</button></div>'+(sp.bio?'<div style="font-size:13px;color:${c.textDim};line-height:1.7;margin-top:14px;padding:12px;background:${c.surface2};border-radius:10px">'+sp.bio+'</div>':'')+(links?'<div style="margin-top:14px"><div style="font-size:11px;font-weight:700;color:${c.textDim};text-transform:uppercase;letter-spacing:1px;margin-bottom:6px">Connect</div><div style="display:flex;flex-wrap:wrap;gap:6px">'+links+'</div></div>':'');
   var overlay=document.createElement('div');overlay.className='speaker-modal-overlay';overlay.id='spk-modal';overlay.onclick=function(e){if(e.target===overlay)closeSpeakerModal()};
   var modal=document.createElement('div');modal.className='speaker-modal';modal.innerHTML=html;overlay.appendChild(modal);document.body.appendChild(overlay);
 }
@@ -917,7 +917,7 @@ function AgendaPage({sessions,speakers,event,sTypes,tags,aC,setAC,aL,setAL,aF,se
             <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:12}}>
               <div style={{width:8,height:8,borderRadius:'50%',background:'var(--ok)',flexShrink:0}}/>
               <div style={{fontSize:14,fontWeight:600}}>Live Embed</div>
-              <span className="tag" style={{background:'rgba(45,198,83,.12)',color:'var(--ok)'}}>Recommended</span>
+              <span className="tag" style={{background:'var(--s2)',color:'var(--ok)'}}>Recommended</span>
             </div>
             <div style={{fontSize:12,color:'var(--t2)',lineHeight:1.6,marginBottom:14}}>
               Paste this code into any website, CMS, or HTML page. The agenda updates automatically whenever you make changes — no need to update the embed code.
@@ -1037,7 +1037,7 @@ function ProfilePage({curUser,acct,setAcct,setCurUser,doSave}){
       </div>
     </div>
     {showPwModal&&<Modal title="Reset Password" onClose={()=>setShowPwModal(false)}>
-      {pwErr&&<div style={{background:'rgba(239,35,60,.08)',border:'1px solid rgba(239,35,60,.2)',borderRadius:'var(--rs)',padding:'8px 12px',fontSize:12,color:'var(--err)',marginBottom:12}}>{pwErr}</div>}
+      {pwErr&&<div style={{background:'var(--err-bg)',border:'1px solid var(--err-bd)',color:'var(--err-fg)',borderRadius:'var(--rs)',padding:'8px 12px',fontSize:12,color:'var(--err)',marginBottom:12}}>{pwErr}</div>}
       <div className="fg"><label className="fl">New Password</label><input className="fi" type="password" value={pw1} onChange={e=>setPw1(e.target.value)} placeholder="Min 6 characters"/></div>
       <div className="fg"><label className="fl">Confirm New Password</label><input className="fi" type="password" value={pw2} onChange={e=>setPw2(e.target.value)} placeholder="Re-enter new password" onKeyDown={e=>e.key==='Enter'&&resetPw()}/></div>
       <div className="factions"><button className="btn btn-s" onClick={()=>setShowPwModal(false)}>Cancel</button><button className="btn btn-p" onClick={resetPw}>Update Password</button></div>
@@ -1146,7 +1146,7 @@ function AttendeeProfilePage({curUser,acct,setAcct,setCurUser,doSave}){
       </div>
     </div>
     {showPwModal&&<Modal title="Reset Password" onClose={()=>setShowPwModal(false)}>
-      {pwErr&&<div style={{background:'rgba(239,35,60,.08)',border:'1px solid rgba(239,35,60,.2)',borderRadius:'var(--rs)',padding:'8px 12px',fontSize:12,color:'var(--err)',marginBottom:12}}>{pwErr}</div>}
+      {pwErr&&<div style={{background:'var(--err-bg)',border:'1px solid var(--err-bd)',color:'var(--err-fg)',borderRadius:'var(--rs)',padding:'8px 12px',fontSize:12,color:'var(--err)',marginBottom:12}}>{pwErr}</div>}
       <div className="fg"><label className="fl">New Password</label><input className="fi" type="password" value={pw1} onChange={e=>setPw1(e.target.value)} placeholder="Min 6 characters"/></div>
       <div className="fg"><label className="fl">Confirm New Password</label><input className="fi" type="password" value={pw2} onChange={e=>setPw2(e.target.value)} placeholder="Re-enter new password" onKeyDown={e=>e.key==='Enter'&&resetPw()}/></div>
       <div className="factions"><button className="btn btn-s" onClick={()=>setShowPwModal(false)}>Cancel</button><button className="btn btn-p" onClick={resetPw}>Update Password</button></div>
@@ -1179,7 +1179,7 @@ function IntegrationsPage(){
         <div style={{flex:1,minWidth:0}}>
           <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:4}}>
             <span style={{fontSize:14,fontWeight:600}}>{ig.name}</span>
-            <span className="tag" style={{background:isConnected(ig.name)?'var(--acc-soft)':'rgba(160,160,188,.1)',color:isConnected(ig.name)?'var(--acc)':'var(--t3)',fontSize:12}}>{isConnected(ig.name)?'Connected':'Not Connected'}</span>
+            <span className="tag" style={{background:isConnected(ig.name)?'var(--acc-soft)':'var(--s2)',color:isConnected(ig.name)?'var(--acc)':'var(--t3)',fontSize:12}}>{isConnected(ig.name)?'Connected':'Not Connected'}</span>
           </div>
           <div style={{fontSize:11,color:'var(--t2)',lineHeight:1.5}}>{ig.desc}</div>
           <button className={`btn btn-sm ${isConnected(ig.name)?'btn-s':'btn-p'}`} style={{marginTop:8}} onClick={()=>setConfiguring(ig)}>{isConnected(ig.name)?'Edit Settings':'Connect'}</button>
