@@ -655,7 +655,7 @@ function showSpeakerModal(id){
 }
 function closeSpeakerModal(){var m=document.getElementById('spk-modal');if(m)m.remove()}
 </script></head><body>
-${features.showHeader?`<div style="text-align:${layout.headerAlign};margin-bottom:${hGap}"><div style="font-family:${c.fontDisplay};font-size:${layout.density==='compact'?'22px':layout.density==='spacious'?'32px':'28px'};font-weight:700;color:${c.text};letter-spacing:-.5px">${event.name||"Event Agenda"}</div><div style="font-size:13px;color:${c.textDim};margin-top:6px">${event.location||""}${event.location&&event.date?" &middot; ":""}${event.date?new Date(event.date+"T12:00:00").toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"}):""}</div>${features.showEventDesc&&event.description?`<div style="font-size:14px;color:${c.textDim};margin-top:10px;line-height:1.6;max-width:600px;${layout.headerAlign==='center'?'margin-left:auto;margin-right:auto':''}">${event.description}</div>`:''}</div>`:''}
+${features.showHeader?`<div style="text-align:${layout.headerAlign};margin-bottom:${hGap}"><div style="font-family:${c.fontDisplay};font-size:${layout.density==='compact'?'22px':layout.density==='spacious'?'32px':'28px'};font-weight:700;color:${c.text};letter-spacing:-.5px">${event.name||"Event Agenda"}</div><div style="font-size:13px;color:${c.textDim};margin-top:6px">${event.location||""}${event.location&&event.date?" &middot; ":""}${event.date?new Date(event.date+"T12:00:00").toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"})+(event.endDate&&event.endDate!==event.date?" – "+new Date(event.endDate+"T12:00:00").toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"}):""):""}</div>${features.showEventDesc&&event.description?`<div style="font-size:14px;color:${c.textDim};margin-top:10px;line-height:1.6;max-width:600px;${layout.headerAlign==='center'?'margin-left:auto;margin-right:auto':''}">${event.description}</div>`:''}</div>`:''}
 ${searchBar}${tagFilter}${sortBar}
 <div id="agenda-body">${bodyHTML}</div>
 ${features.showFooter?`<div style="text-align:center;padding:${hGap} 0;font-size:11px;color:${c.textDim};border-top:1px solid ${c.border};margin-top:${secGap}">${features.footerText}</div>`:''}
@@ -664,6 +664,8 @@ ${features.showFooter?`<div style="text-align:center;padding:${hGap} 0;font-size
 }
 
 // ═══ PAGES ═══
+// "March 15, 2026" or "March 15–16, 2026" for multi-day events
+const eventDates=ev=>{if(!ev?.date)return '';const a=new Date(ev.date+'T12:00:00'),b=ev.endDate&&ev.endDate!==ev.date?new Date(ev.endDate+'T12:00:00'):null;const md=d=>d.toLocaleDateString('en-US',{month:'long',day:'numeric'});if(!b)return a.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});return a.getMonth()===b.getMonth()&&a.getFullYear()===b.getFullYear()?`${md(a)}–${b.getDate()}, ${b.getFullYear()}`:`${md(a)} – ${md(b)}, ${b.getFullYear()}`};
 const toMin=t=>{const[h,m]=(t||'0:0').split(':').map(Number);return(h||0)*60+(m||0)};
 const hourLabel=h=>{const a=h>=12?'PM':'AM';const x=h%12===0?12:h%12;return x+' '+a};
 const localISO=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -704,7 +706,7 @@ function DashboardPage({speakers,sessions,attendees,sTypes,event,announcements,t
   const topSessions=[...sessions].map(s=>({...s,regCount:attendees.filter(a=>(a.signups||[]).includes(s.id)).length})).filter(s=>s.regCount>0).sort((a,b)=>b.regCount-a.regCount).slice(0,5);
   const sessionsWithCap=sessions.filter(s=>s.capacity>0);
   const nearFull=sessionsWithCap.filter(s=>{const rc=attendees.filter(a=>(a.signups||[]).includes(s.id)).length;return rc>=s.capacity*0.8});
-  const dateStr=event?.date?new Date(event.date+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'}):'';
+  const dateStr=eventDates(event);
   const pctCk=attendees.length?Math.round(ck/attendees.length*100):0;
   return <div>
     <div className="ph"><div><h1 className="pt">{event?.name||'Dashboard'}</h1><div className="ps">{[event?.name?'Dashboard':null,dateStr,event?.location].filter(Boolean).join(' · ')}</div></div>{onNewSession&&<button className="btn btn-p" onClick={onNewSession}>{I.plus} New session</button>}</div>
@@ -1080,14 +1082,14 @@ function AttendeeSchedulePage({sessions,speakers,sTypes,tags,event,curUser,atten
   const myAtt=attendees.find(a=>a.email===curUser.email);
   const mySignups=myAtt?.signups||[];
   const mySessions=sessions.filter(s=>mySignups.includes(s.id)).sort((a,b)=>a.date===b.date?a.startTime.localeCompare(b.startTime):a.date.localeCompare(b.date));
-  return <div><div className="ph"><div><div className="pt">My Schedule</div><div className="ps">{event.name||'Event'}{event.date?' · '+new Date(event.date+'T12:00:00').toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}):''}</div></div></div>
+  return <div><div className="ph"><div><div className="pt">My Schedule</div><div className="ps">{event.name||'Event'}{event.date?' · '+eventDates(event):''}</div></div></div>
     {mySessions.length===0?<div style={{textAlign:'center',padding:'60px 20px',color:'var(--t3)'}}><div className="empty-ico">{I.calendar}</div><div style={{fontSize:14,fontWeight:600,color:'var(--t2)',marginBottom:4}}>No sessions registered yet</div><div style={{fontSize:12}}>Browse sessions and sign up to build your personal schedule.</div></div>:
-    <div className="lc">{mySessions.map(s=>{const spks=s.speakers.map(id=>speakers.find(x=>x.id===id)).filter(Boolean);const tc=(sTypes||[]).find(x=>x.value===s.type)?.color||'var(--acc)';
+    <>{[...new Set(mySessions.map(s=>s.date))].map(d=><section key={d} style={{marginBottom:20}}><h2 className="tl-time">{d?new Date(d+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}):'Date to be announced'}</h2><div className="lc">{mySessions.filter(s=>s.date===d).map(s=>{const spks=s.speakers.map(id=>speakers.find(x=>x.id===id)).filter(Boolean);const tc=(sTypes||[]).find(x=>x.value===s.type)?.color||'var(--acc)';
       return <div key={s.id} className="li" style={{padding:'12px 18px',display:'flex',alignItems:'center',gap:12}}>
         <div style={{minWidth:65,flexShrink:0}}><div style={{fontSize:13,fontWeight:600}}>{fmt12(s.startTime)}</div><div style={{fontSize:12,color:'var(--t3)'}}>{fmt12(s.endTime)}</div></div>
         <div style={{flex:1,minWidth:0}}><div style={{fontSize:13,fontWeight:600}}>{s.title}</div><div style={{fontSize:12,color:'var(--t2)',marginTop:2}}><STag type={s.type} types={sTypes}/> {s.room&&`· ${s.room}`}</div>{spks.length>0&&<div style={{fontSize:12,color:'var(--t3)',marginTop:2}}>{spks.map(x=>x.name).join(', ')}</div>}</div>
         <button className="btn btn-s btn-sm" style={{color:'var(--err)'}} onClick={()=>{const att=attendees.find(a=>a.email===curUser.email);if(att){setAttendees(p=>p.map(a=>a.id===att.id?{...a,signups:(a.signups||[]).filter(x=>x!==s.id)}:a));doSave()}}}>Remove</button>
-      </div>})}</div>}
+      </div>})}</div></section>)}</>}
   </div>;
 }
 function AttendeeBrowsePage({sessions,speakers,sTypes,tags,curUser,attendees,setAttendees,doSave}){
