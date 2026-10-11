@@ -8,8 +8,8 @@ Level Security (RLS). Passwords are never stored in Eventide's own tables.
 | Name | Where to find it | Exposed to the browser? |
 |---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase → Project Settings → Data API → Project URL | Yes (safe) |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase → Project Settings → API Keys → `anon` `public` | Yes (safe once RLS is on) |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Project Settings → API Keys → `service_role` `secret` | **No.** Server only, used by the public agenda embed. Never commit it or paste it anywhere public. |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase → Project Settings → API Keys → **Publishable key** (`sb_publishable_…`), or the legacy `anon` key | Yes (safe once RLS is on) |
+| `SUPABASE_SECRET_KEY` | Supabase → Project Settings → API Keys → **Secret keys** (`sb_secret_…`) | **No.** Server only, used by the public agenda embed. Never commit it or paste it anywhere public. (`SUPABASE_SERVICE_ROLE_KEY` with the legacy key also works.) |
 
 ## First-time setup
 
@@ -31,7 +31,7 @@ once the new schema is in place.
    - `amara@quantumai.io` / `speaker123`
 
    The demo passwords match what the login screen shows. Change them here if you change that list.
-3. **Add `SUPABASE_SERVICE_ROLE_KEY`** to Vercel (Production and Preview).
+3. **Add `SUPABASE_SECRET_KEY`** to Vercel (Production and Preview).
 4. **Rebuild the database**: SQL Editor → New query → paste all of `db/01-schema.sql` → Run.
    Then a new query with `db/02-demo-data.sql` → Run. The first script deletes every
    existing Eventide row.

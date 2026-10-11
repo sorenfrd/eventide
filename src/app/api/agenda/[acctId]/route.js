@@ -19,9 +19,9 @@ const fmt12 = (t) => { if (!t) return ""; const [h, m] = t.split(":"); const hr 
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 // The embed is public, but the tables are locked to signed-in members, so this
-// route reads with the service role key. It runs only on the server and must
-// never be exposed to the browser (no NEXT_PUBLIC_ prefix).
-const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+// route reads with a server-only key: the Supabase secret key (sb_secret_…),
+// or the legacy service_role key. Never expose it to the browser (no NEXT_PUBLIC_ prefix).
+const SUPABASE_KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 
 // ─── Social platforms config (must match your main app) ───
 const SOCIAL_PLATFORMS = [
@@ -305,7 +305,7 @@ export async function GET(request, { params }) {
   const { acctId } = await params;
 
   if (!SUPABASE_URL || !SUPABASE_KEY) {
-    return new Response("<h1>Agenda unavailable</h1><p>Set SUPABASE_SERVICE_ROLE_KEY on the server.</p>", {
+    return new Response("<h1>Agenda unavailable</h1><p>Set SUPABASE_SECRET_KEY on the server.</p>", {
       status: 500,
       headers: { "Content-Type": "text/html" },
     });
