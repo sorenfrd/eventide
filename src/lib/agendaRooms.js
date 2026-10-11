@@ -42,6 +42,6 @@ export function agendaRoomsHTML(sorted, speakers, sTypes, tags, c, br, features,
       }).join("");
       return `<div class="er-row"><div class="er-room"><span>${esc(room)}</span></div><div style="position:relative;background-image:linear-gradient(to right,${c.border} 1px,transparent 1px);background-size:${hourW}% 100%">${blocks}</div></div>`;
     }).join("");
-    return css + `<div class="time-slot" style="margin-bottom:28px">${features.showDateHeaders ? `<div style="${dateHeaderStyle}">${dl}</div>` : ""}<div class="er-box${busy ? " busy" : ""}"><div style="min-width:calc(128px + ${h1 - h0} * 120px)"><div class="er-head" style="height:26px"><div></div><div style="position:relative">${ticks}</div></div>${rows}</div></div></div>`;
+    return css + `<div class="time-slot" style="margin-bottom:28px">${features.showDateHeaders ? `<div style="${dateHeaderStyle}">${dl}</div>` : ""}<div class="er-box${busy ? " busy" : ""}"><div style="min-width:calc(128px + ${h1 - h0} * ${busy ? 120 : 80}px)"><div class="er-head" style="height:26px"><div></div><div style="position:relative">${ticks}</div></div>${rows}</div></div></div>`;
   }).join("");
 }

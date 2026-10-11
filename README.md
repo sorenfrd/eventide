@@ -36,6 +36,10 @@ The interface follows the conventions of tools like Stripe Dashboard, Linear and
 
 The one deliberate signature is the **room timeline**: each room is a row across the day and every session is a block whose width matches its real duration. It appears on the dashboard, as the Timeline view of the sessions list, and as the "By room" layout of the public agenda. The design system is documented in [`DESIGN.md`](DESIGN.md).
 
+The timeline also holds up for large events. With dozens of parallel rooms, the dashboard shows the first eight with a "Show all" control, and the timeline adds track filters and room search. Once a day has more than ten rooms, it switches to compact rows in a bounded scroll area with a sticky time axis and room column. The public agenda's "By room" view works the same way.
+
+![Room timeline with 31 parallel rooms, capped at eight with track filters (mock data)](docs/screenshots/large-event.png)
+
 ## Run it locally
 
 ```bash
@@ -63,4 +67,5 @@ db/02-demo-data.sql                  Minimal demo data (superseded by 05)
 db/03-hardening.sql                  Private helper schema, pinned search paths
 db/04-save-event.sql                 Atomic, versioned event saves
 db/05-demo-reset.sql                 Full demo content and the nightly reset job
+db/06-breakout-labels.sql            Breakouts as free-text labels
 ```
