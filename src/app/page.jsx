@@ -159,6 +159,9 @@ const COLOR_PRESETS = {
 
 
 const I={
+  plug:<svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M9 2v6M15 2v6M6 8h12v3a6 6 0 01-12 0zM12 17v5"/></svg>,
+  timeline:<svg width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M3 6h9M8 12h11M5 18h8"/></svg>,
+  chevronRight:<svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>,
   file:<svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>,
   calendar:<svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>,
   pin:<svg width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M12 17v5M9 3h6l-1 6 3 3v2H7v-2l3-3z"/></svg>,
@@ -227,7 +230,7 @@ body{font-family:var(--font);font-size:14px;line-height:1.5;background:var(--bg)
 .demo-row .dr-desc{font-size:13px;color:var(--t2);line-height:1.4}
 .demo-row .dr-go{font-size:13px;font-weight:500;color:var(--t2);white-space:nowrap}
 .demo-row:hover .dr-go{color:var(--t1)}
-.dr-arrow{display:inline-block;transition:transform .15s}.demo-row:hover .dr-arrow{transform:translateX(2px)}
+.dr-arrow{display:inline-flex;vertical-align:-2px;transition:transform .15s}.demo-row:hover .dr-arrow{transform:translateX(2px)}
 .app{display:flex;height:100vh;overflow:hidden}
 .sb{width:240px;min-width:240px;background:var(--side);border-right:1px solid var(--b1);display:flex;flex-direction:column;padding:16px 0;overflow-y:auto;flex-shrink:0;transition:transform .2s ease}.sb::-webkit-scrollbar{width:0}
 .sb-brand{padding:0 20px 16px;font-size:16px;font-weight:600;letter-spacing:-.02em;display:flex;align-items:center;gap:8px}
@@ -295,6 +298,9 @@ body{font-family:var(--font);font-size:14px;line-height:1.5;background:var(--bg)
 .save-toast{position:fixed;bottom:20px;right:20px;background:var(--acc);color:var(--acc-fg);padding:10px 16px;border-radius:var(--r);font-size:13px;font-weight:500;z-index:200;animation:slideUp .2s;box-shadow:0 8px 24px var(--shadow);display:flex;align-items:center;gap:8px}
 .save-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 14px;margin-bottom:16px;border:1px solid var(--err-bd);background:var(--err-bg);color:var(--err-fg);border-radius:var(--r);font-size:13px}
 .empty-ico{width:40px;height:40px;border-radius:10px;background:var(--s2);color:var(--t2);display:flex;align-items:center;justify-content:center;margin:0 auto 12px}
+.ms-row{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 18px}
+.ms-time{display:flex;flex-direction:column;font-size:13px;font-weight:600}.ms-time span+span{font-size:12px;font-weight:400;color:var(--t3)}
+@media(max-width:480px){.ms-row{grid-template-columns:minmax(0,1fr) auto;row-gap:4px}.ms-time{grid-column:1/-1;flex-direction:row;gap:6px}.ms-time span+span::before{content:'– '}.ms-act{grid-column:2;grid-row:2}}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .role-badge{font-size:12px;font-weight:500;color:var(--t2);text-transform:capitalize}
 .mobile-header{display:none;align-items:center;justify-content:space-between;padding:10px 16px;background:var(--s1);border-bottom:1px solid var(--b1);position:sticky;top:0;z-index:50}
@@ -323,7 +329,7 @@ body{font-family:var(--font);font-size:14px;line-height:1.5;background:var(--bg)
 button.rt-blk{cursor:pointer}button.rt-blk:hover{filter:brightness(.97)}
 .rt-blk.live{box-shadow:0 0 0 2px var(--s1),0 0 0 3px var(--t1)}
 .rt-now{position:absolute;top:0;bottom:0;width:2px;background:var(--err);z-index:2;pointer-events:none}
-.rt-now em{position:absolute;top:-22px;left:50%;transform:translateX(-50%);font-style:normal;font-size:11px;font-weight:600;color:#fff;background:var(--err);padding:1px 6px;border-radius:4px;white-space:nowrap}
+.rt-now em{position:absolute;top:-22px;z-index:3;left:50%;transform:translateX(-50%);font-style:normal;font-size:11px;font-weight:600;color:#fff;background:var(--err);padding:1px 6px;border-radius:4px;white-space:nowrap}
 .rt-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--t2)}
 .rt-legend span{display:inline-flex;align-items:center;gap:6px}.rt-legend i{width:10px;height:10px;border-radius:3px;display:block}
 .srow{display:grid;grid-template-columns:92px minmax(0,1fr) auto;gap:16px;align-items:center;padding:12px 16px;cursor:pointer;transition:background .12s}
@@ -391,7 +397,7 @@ function LoginScreen({onSignIn, onRegister}) {
     <div><h2 className="demo-h" id="demo-h">Explore the demo</h2><div className="demo-note">Pick a role to sign in to TechForward Summit 2026. Demo data resets every night.</div></div>
     <div className="demo-list">{demos.map(([r,e,p,d])=><button key={r} type="button" className="demo-row" disabled={!!quick} onClick={()=>enterDemo(r,e,p)}>
       <span className="dr-text"><span className="dr-role">{r}</span><span className="dr-desc">{d}</span></span>
-      <span className="dr-go" aria-hidden="true">{quick===r?'Signing in…':<>Enter <span className="dr-arrow">→</span></>}</span>
+      <span className="dr-go" aria-hidden="true">{quick===r?'Signing in…':<>Enter <span className="dr-arrow">{I.chevronRight}</span></>}</span>
     </button>)}</div>
   </aside>;
   if(mode==='register') return <div className="login-wrap"><div className="login-shell"><form className="login-card" onSubmit={e=>{e.preventDefault();doRegister()}} noValidate>
@@ -532,7 +538,7 @@ function genAgendaHTML(sessions,speakers,event,colors,layout,features,sTypes,tag
 
   const spkFull=(sids)=>sids.map(sid=>{const sp=speakers.find(x=>x.id===sid);if(!sp)return '';
     const ph=sp.photo?`<img src="${sp.photo}" style="width:48px;height:48px;min-width:48px;border-radius:50%;object-fit:cover;display:block"/>`:`<div style="width:48px;height:48px;min-width:48px;border-radius:50%;background:${sp.color};display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;color:#fff;flex-shrink:0">${sp.name.split(' ').map(w=>w[0]).join('').slice(0,2)}</div>`;
-    const soc=sp.social||{};const lnk=SOCIAL_PLATFORMS.filter(p=>soc[p.key]).map(p=>{const url=soc[p.key];const href=url.startsWith('http')?url:'https://'+url;return `<a href="${href}" target="_blank" rel="noopener" style="color:${c.accent};text-decoration:none;font-size:11px;padding:2px 8px;border-radius:12px;background:${c.accent}12;border:1px solid ${c.accent}33">${p.icon} ${p.label}</a>`}).join(' ');
+    const soc=sp.social||{};const lnk=SOCIAL_PLATFORMS.filter(p=>soc[p.key]).map(p=>{const url=soc[p.key];const href=url.startsWith('http')?url:'https://'+url;return `<a href="${href}" target="_blank" rel="noopener" style="color:${c.accent};text-decoration:none;font-size:11px;padding:2px 8px;border-radius:12px;background:${c.accent}12;border:1px solid ${c.accent}33">${p.label}</a>`}).join(' ');
     return `<div style="display:flex;gap:10px;align-items:flex-start;margin-bottom:8px;padding:10px;border-radius:${br};background:${c.surface2};cursor:pointer" onclick="event.stopPropagation();showSpeakerModal('${sp.id}')">${ph}<div style="flex:1;min-width:0"><div style="font-weight:700;font-size:${fs0};color:${c.text}">${sp.name}</div>${sp.title?`<div style="font-size:${fs2};color:${c.accent};font-weight:600">${sp.title}${sp.org?' · '+sp.org:''}</div>`:''}${sp.bio?`<div style="font-size:${fs1};color:${c.textDim};line-height:1.5;margin-top:3px">${sp.bio}</div>`:''}${lnk?`<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px">${lnk}</div>`:''}</div></div>`;}).join('');
 
   const typeColor=(type)=>(sTypes||[]).find(x=>x.value===type)?.color||c.accent;
@@ -606,7 +612,7 @@ function genAgendaHTML(sessions,speakers,event,colors,layout,features,sTypes,tag
   };
 
   const searchBar=features.showSearch?`<div style="margin-bottom:${secGap};position:relative"><input id="agenda-search" type="text" placeholder="Search sessions..." oninput="filterAgenda()" style="width:100%;padding:10px 14px 10px 36px;border-radius:${br};border:1px solid ${c.border};background:${c.surface};color:${c.text};font-family:${c.fontBody};font-size:13px;outline:none"/><svg style="position:absolute;top:50%;left:12px;transform:translateY(-50%);opacity:.4;pointer-events:none" width="14" height="14" fill="none" stroke="${c.text}" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg></div>`:'';
-  const sortBar=features.showSort?`<div style="display:flex;gap:6px;margin-bottom:${secGap};flex-wrap:wrap">${['time','title','type'].concat(isConcurrent&&hasConcurrent?['breakout']:[]).map(k=>`<button onclick="sortAgenda('${k}')" style="padding:5px 12px;border-radius:${br};border:1px solid ${c.border};background:${c.surface};color:${c.textDim};font-size:11px;font-weight:600;cursor:pointer;font-family:inherit">By ${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div>`:'';
+  const sortBar=features.showSort&&layout.layoutMode!=='rooms'?`<div style="display:flex;gap:6px;margin-bottom:${secGap};flex-wrap:wrap">${['time','title','type'].concat(isConcurrent&&hasConcurrent?['breakout']:[]).map(k=>`<button class="sort-btn" data-sort="${k}" aria-pressed="${k==='time'}" onclick="sortAgenda('${k}')" style="padding:5px 12px;border-radius:${br};border:1px solid ${k==='time'?c.text:c.border};background:${k==='time'?c.text:c.surface};color:${k==='time'?c.bg:c.textDim};font-size:11px;font-weight:600;cursor:pointer;font-family:inherit">By ${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div>`:'';
   const tagFilter=features.showTagFilter&&(tags||[]).length?`<div style="display:flex;gap:6px;margin-bottom:${secGap};flex-wrap:wrap"><button class="tag-btn" onclick="filterByTag('')" style="padding:4px 10px;border-radius:12px;border:1px solid ${c.border};background:${c.surface};color:${c.textDim};font-size:11px;font-weight:700;cursor:pointer;font-family:inherit">All</button>${(tags||[]).map(t=>`<button class="tag-btn" data-tag="${t.label.toLowerCase()}" onclick="filterByTag('${t.label.toLowerCase()}')" style="padding:4px 10px;border-radius:12px;border:1px solid ${t.color}44;background:${t.color}15;color:color-mix(in srgb, ${t.color} 40%, ${c.text});font-size:11px;font-weight:700;cursor:pointer;font-family:inherit">${t.label}</button>`).join('')}</div>`:'';
 
   let bodyHTML='';
@@ -642,12 +648,12 @@ var currentTagFilter='';
 function filterAgenda(){var q=(document.getElementById('agenda-search')?.value||'').toLowerCase();document.querySelectorAll('.agenda-card').forEach(function(el){var matchSearch=!q||(el.getAttribute('data-title')||'').includes(q)||(el.getAttribute('data-tags')||'').includes(q);var matchTag=!currentTagFilter||(el.getAttribute('data-tags')||'').includes(currentTagFilter);el.style.display=(matchSearch&&matchTag)?'':'none'});updateSlotVisibility()}
 function filterByTag(tag){currentTagFilter=tag;document.querySelectorAll('.tag-btn').forEach(function(b){b.style.boxShadow=b.getAttribute('data-tag')===tag||(!tag&&!b.getAttribute('data-tag'))?'inset 0 0 0 1.5px currentColor':'none'});filterAgenda()}
 function updateSlotVisibility(){document.querySelectorAll('.time-slot').forEach(function(slot){var cards=slot.querySelectorAll('.agenda-card');var anyVisible=false;cards.forEach(function(c){if(c.style.display!=='none')anyVisible=true});slot.style.display=anyVisible?'':'none'})}
-function sortAgenda(by){var c=document.getElementById('agenda-body');if(!c)return;var cards=[].slice.call(c.querySelectorAll('.agenda-card'));cards.sort(function(a,b){if(by==='title')return(a.getAttribute('data-title')||'').localeCompare(b.getAttribute('data-title')||'');if(by==='type')return(a.getAttribute('data-type')||'').localeCompare(b.getAttribute('data-type')||'');if(by==='breakout')return(parseInt(a.getAttribute('data-breakout'))||0)-(parseInt(b.getAttribute('data-breakout'))||0);return(a.getAttribute('data-time')||'').localeCompare(b.getAttribute('data-time')||'')});cards.forEach(function(x){c.appendChild(x)})}
+function sortAgenda(by){var c=document.getElementById('agenda-body');if(!c)return;var cards=[].slice.call(c.querySelectorAll('.agenda-card'));cards.sort(function(a,b){if(by==='title')return(a.getAttribute('data-title')||'').localeCompare(b.getAttribute('data-title')||'');if(by==='type')return(a.getAttribute('data-type')||'').localeCompare(b.getAttribute('data-type')||'');if(by==='breakout')return(parseInt(a.getAttribute('data-breakout'))||0)-(parseInt(b.getAttribute('data-breakout'))||0);return(a.getAttribute('data-time')||'').localeCompare(b.getAttribute('data-time')||'')});cards.forEach(function(x){c.appendChild(x)});document.querySelectorAll('.sort-btn').forEach(function(b){var on=b.getAttribute('data-sort')===by;b.setAttribute('aria-pressed',on);b.style.background=on?'${c.text}':'${c.surface}';b.style.borderColor=on?'${c.text}':'${c.border}';b.style.color=on?'${c.bg}':'${c.textDim}'})}
 function showSpeakerModal(id){
   if(typeof event!=='undefined')event.stopPropagation();
   var sp=speakerData.find(function(s){return s.id===id});if(!sp)return;
   var platforms=[{k:'linkedin',l:'LinkedIn',i:'in'},{k:'twitter',l:'Twitter/X',i:'𝕏'},{k:'youtube',l:'YouTube',i:'▶'},{k:'instagram',l:'Instagram',i:'📷'},{k:'facebook',l:'Facebook',i:'f'},{k:'tiktok',l:'TikTok',i:'♪'},{k:'github',l:'GitHub',i:'⌨'},{k:'website',l:'Website',i:'🌐'}];
-  var soc=sp.social||{};var links=platforms.filter(function(p){return soc[p.k]}).map(function(p){var url=soc[p.k];if(url.indexOf('http')!==0)url='https://'+url;return '<a href="'+url+'" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:14px;font-size:11px;font-weight:600;text-decoration:none;background:${c.accent}18;color:${c.accent};border:1px solid ${c.accent}33">'+p.i+' '+p.l+'</a>'}).join(' ');
+  var soc=sp.social||{};var links=platforms.filter(function(p){return soc[p.k]}).map(function(p){var url=soc[p.k];if(url.indexOf('http')!==0)url='https://'+url;return '<a href="'+url+'" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:14px;font-size:11px;font-weight:600;text-decoration:none;background:${c.accent}18;color:${c.accent};border:1px solid ${c.accent}33">'+p.l+'</a>'}).join(' ');
   var ph=sp.photo?'<img src="'+sp.photo+'" style="width:64px;height:64px;border-radius:50%;object-fit:cover"/>':'<div style="width:64px;height:64px;border-radius:50%;background:'+sp.color+';display:flex;align-items:center;justify-content:center;font-weight:700;font-size:20px;color:#fff">'+sp.name.split(' ').map(function(w){return w[0]}).join('').slice(0,2)+'</div>';
   var html='<div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap">'+ph+'<div style="flex:1;min-width:160px"><div style="font-size:18px;font-weight:700;color:${c.text}">'+sp.name+'</div>'+(sp.title?'<div style="font-size:13px;color:${c.accent};font-weight:600;margin-top:2px">'+sp.title+'</div>':'')+(sp.org?'<div style="font-size:12px;color:${c.textDim}">'+sp.org+'</div>':'')+'</div><button onclick="closeSpeakerModal()" style="background:none;border:none;color:${c.textDim};font-size:20px;cursor:pointer;padding:4px">&times;</button></div>'+(sp.bio?'<div style="font-size:13px;color:${c.textDim};line-height:1.7;margin-top:14px;padding:12px;background:${c.surface2};border-radius:10px">'+sp.bio+'</div>':'')+(links?'<div style="margin-top:14px"><div style="font-size:11px;font-weight:700;color:${c.textDim};text-transform:uppercase;letter-spacing:1px;margin-bottom:6px">Connect</div><div style="display:flex;flex-wrap:wrap;gap:6px">'+links+'</div></div>':'');
   var overlay=document.createElement('div');overlay.className='speaker-modal-overlay';overlay.id='spk-modal';overlay.onclick=function(e){if(e.target===overlay)closeSpeakerModal()};
@@ -666,26 +672,30 @@ ${features.showFooter?`<div style="text-align:center;padding:${hGap} 0;font-size
 // ═══ PAGES ═══
 // "March 15, 2026" or "March 15–16, 2026" for multi-day events
 const eventDates=ev=>{if(!ev?.date)return '';const a=new Date(ev.date+'T12:00:00'),b=ev.endDate&&ev.endDate!==ev.date?new Date(ev.endDate+'T12:00:00'):null;const md=d=>d.toLocaleDateString('en-US',{month:'long',day:'numeric'});if(!b)return a.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});return a.getMonth()===b.getMonth()&&a.getFullYear()===b.getFullYear()?`${md(a)}–${b.getDate()}, ${b.getFullYear()}`:`${md(a)} – ${md(b)}, ${b.getFullYear()}`};
+// One room order everywhere: the order rooms are first used across the whole
+// event (by date, then start time). Shared with src/lib/agendaRooms.js.
+const roomOrder=list=>[...new Set([...list].filter(s=>s.startTime).sort((a,b)=>(a.date||'').localeCompare(b.date||'')||a.startTime.localeCompare(b.startTime)||String(a.id).localeCompare(String(b.id))).map(s=>s.room||'Unassigned'))];
 const toMin=t=>{const[h,m]=(t||'0:0').split(':').map(Number);return(h||0)*60+(m||0)};
 const hourLabel=h=>{const a=h>=12?'PM':'AM';const x=h%12===0?12:h%12;return x+' '+a};
 const localISO=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-function RoomTimeline({sessions,tracks,sTypes,speakers,date,onOpen}){
+function RoomTimeline({sessions,tracks,sTypes,speakers,date,onOpen,demoClock}){
   const[now,setNow]=useState(null);
   useEffect(()=>{const tick=()=>setNow(new Date());tick();const id=setInterval(tick,60000);return()=>clearInterval(id)},[]);
   const dates=[...new Set(sessions.map(s=>s.date).filter(Boolean))].sort();
   const day=date&&dates.includes(date)?date:dates[0];
   const ds=sessions.filter(s=>s.date===day&&s.startTime&&s.endTime);
   if(!ds.length)return <div className="panel-empty">No sessions scheduled yet.</div>;
-  const rooms=[...new Set(ds.map(s=>s.room||'Unassigned'))];
+  const used=new Set(ds.map(s=>s.room||'Unassigned'));const rooms=roomOrder(sessions).filter(r=>used.has(r));
   const h0=Math.floor(Math.min(...ds.map(s=>toMin(s.startTime)))/60),h1=Math.max(h0+1,Math.ceil(Math.max(...ds.map(s=>toMin(s.endTime)))/60));
   const span=(h1-h0)*60,pct=m=>((m-h0*60)/span*100);
-  const nowMin=now&&localISO(now)===day?now.getHours()*60+now.getMinutes():null;
+  // The demo event is in the past or future, so the demo account shows a labelled demo clock.
+  const nowMin=demoClock!=null?demoClock:now&&localISO(now)===day?now.getHours()*60+now.getMinutes():null;
   const showNow=nowMin!==null&&nowMin>=h0*60&&nowMin<=h1*60;
   const colorOf=s=>(tracks||[]).find(t=>t.label===s.track)?.color||(sTypes||[]).find(t=>t.value===s.type)?.color||'#71717A';
   const hours=Array.from({length:h1-h0+1},(_,i)=>h0+i);
   return <div className="rt"><div className="rt-scroll"><div className="rt-inner" style={{'--hour':`${100/(h1-h0)}%`}}>
     <div className="rt-axis"><div/><div className="rt-ticks">{hours.map((h,i)=><span key={h} className="rt-tick" style={{left:`${i/(h1-h0)*100}%`,transform:i===0?'none':i===hours.length-1?'translateX(-100%)':undefined}}>{hourLabel(h)}</span>)}
-      {showNow&&<span className="rt-now" style={{left:`${pct(nowMin)}%`,top:'100%',height:rooms.length*74}}><em>{fmt12(`${Math.floor(nowMin/60)}:${String(nowMin%60).padStart(2,'0')}`)}</em></span>}</div></div>
+      {showNow&&<span className="rt-now" style={{left:`${pct(nowMin)}%`,top:'100%',height:rooms.length*74}}><em>{fmt12(`${Math.floor(nowMin/60)}:${String(nowMin%60).padStart(2,'0')}`)}{demoClock!=null?' · demo time':''}</em></span>}</div></div>
     {rooms.map(r=><div key={r} className="rt-row"><div className="rt-room" title={r}>{r}</div><div className="rt-lane">
       {ds.filter(s=>(s.room||'Unassigned')===r).map(s=>{const c=colorOf(s);const a=toMin(s.startTime),b=toMin(s.endTime);const live=showNow&&nowMin>=a&&nowMin<b;
         const spk=(s.speakers||[]).map(id=>(speakers||[]).find(x=>x.id===id)?.name).filter(Boolean).join(', ');
@@ -698,7 +708,7 @@ function RoomTimeline({sessions,tracks,sTypes,speakers,date,onOpen}){
 }
 function TrackLegend({sessions,tracks}){const used=[...new Set(sessions.map(s=>s.track).filter(Boolean))];return <div className="rt-legend">{used.map(t=><span key={t}><i style={{background:(tracks||[]).find(x=>x.label===t)?.color||'#71717A'}}/>{t}</span>)}</div>}
 
-function DashboardPage({speakers,sessions,attendees,sTypes,event,announcements,ticketTypes,tracks,onNewSession}){
+function DashboardPage({speakers,sessions,attendees,sTypes,event,announcements,ticketTypes,tracks,onNewSession,isDemo}){
   const ck=attendees.filter(a=>a.checkedIn).length;
   const trackList=[...new Set(sessions.map(s=>s.track).filter(Boolean))];
   const totalSignups=attendees.reduce((s,a)=>s+(a.signups||[]).length,0);
@@ -727,7 +737,7 @@ function DashboardPage({speakers,sessions,attendees,sTypes,event,announcements,t
     <section className="panel" style={{marginBottom:16}} aria-labelledby="rt-h">
       <div className="panel-h" style={{flexWrap:'wrap'}}><div><div className="panel-t" id="rt-h">Schedule by room</div><div className="panel-m">{dayLabel(shownDay)}</div></div>
         <div style={{display:'flex',alignItems:'center',gap:16,flexWrap:'wrap'}}>{days.length>1&&<div className="tabs" role="tablist" aria-label="Day">{days.map(d=><button key={d} type="button" role="tab" aria-selected={d===shownDay} className={`tab${d===shownDay?' act':''}`} onClick={()=>setDay(d)}>{dayLabel(d,{weekday:'short',month:'short',day:'numeric'})}</button>)}</div>}<TrackLegend sessions={sessions.filter(s=>s.date===shownDay)} tracks={tracks}/></div></div>
-      <RoomTimeline sessions={sessions} tracks={tracks} sTypes={sTypes} speakers={speakers} date={shownDay}/>
+      <RoomTimeline sessions={sessions} tracks={tracks} sTypes={sTypes} speakers={speakers} date={shownDay} demoClock={isDemo?640:null}/>
     </section>
 
     <div className="dash-grid">
@@ -789,7 +799,7 @@ function SpeakersPage({speakers,sessions,setSpeakers,sTypes,doSave}){
   </div>;
 }
 
-function SessionsPage({sessions,speakers,setSessions,sTypes,tags,tracks,doSave,documents,setDocuments,attendees,autoNew,onAutoNewDone}){
+function SessionsPage({sessions,speakers,setSessions,sTypes,tags,tracks,doSave,documents,setDocuments,attendees,autoNew,onAutoNewDone,isDemo}){
   const[modal,setModal]=useState(null);
   useEffect(()=>{if(autoNew){setModal(true);onAutoNewDone?.()}},[autoNew]);const[search,setSearch]=useState('');const[fT,setFT]=useState('all');const[fTy,setFTy]=useState('all');const[view,setView]=useState('list');
   const save=s=>{setSessions(p=>p.find(x=>x.id===s.id)?p.map(x=>x.id===s.id?s:x):[...p,s]);setModal(null);doSave()};
@@ -807,13 +817,13 @@ function SessionsPage({sessions,speakers,setSessions,sTypes,tags,tracks,doSave,d
         <div className="chips" role="group" aria-label="Filter by track">{trackFilters.map(t=><button key={t} type="button" aria-pressed={fT===t} className={`chip${fT===t?' on':''}`} onClick={()=>setFT(t)}>{t!=='all'&&<i style={{background:trackColor(t)||'var(--t3)'}}/>}{t==='all'?'All Tracks':t}</button>)}</div>
         <select className="fsel" aria-label="Filter by type" value={fTy} onChange={e=>setFTy(e.target.value)} style={{width:'auto',height:28,fontSize:12,paddingLeft:12,borderRadius:999}}>{['all',...sTypes.map(t=>t.value)].map(t=>{const st=sTypes.find(x=>x.value===t);return <option key={t} value={t}>{t==='all'?'All Types':st?.label||t}</option>})}</select>
       </div>
-      <div className="tabs" role="tablist" aria-label="View">{[['list','List',I.list],['timeline','Timeline',I.grid]].map(([k,l,ic])=><button key={k} type="button" role="tab" aria-selected={view===k} className={`tab${view===k?' act':''}`} onClick={()=>setView(k)}>{ic}{l}</button>)}</div>
+      <div className="tabs" role="tablist" aria-label="View">{[['list','List',I.list],['timeline','Timeline',I.timeline]].map(([k,l,ic])=><button key={k} type="button" role="tab" aria-selected={view===k} className={`tab${view===k?' act':''}`} onClick={()=>setView(k)}>{ic}{l}</button>)}</div>
     </div>
     {sessions.length===0?<div className="panel"><div className="panel-empty" style={{padding:'48px 20px'}}><div style={{fontSize:15,fontWeight:600,color:'var(--t1)',marginBottom:4}}>No sessions yet</div><div style={{marginBottom:16}}>Create your first session to build the agenda.</div><button className="btn btn-p" onClick={()=>setModal(true)}>{I.plus} Create Session</button></div></div>:
     fil.length===0?<div className="panel"><div className="panel-empty" style={{padding:'48px 20px'}}>No matching sessions</div></div>:
     view==='timeline'?<>{dates.map(d=>{const ds=sorted.filter(s=>s.date===d);const dl=new Date(d+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
       return <section key={d} className="panel" style={{marginBottom:16}}><div className="panel-h"><div><div className="panel-t">{dl}</div><div className="panel-m">{ds.length} session{ds.length!==1?'s':''} · select a block to edit</div></div><TrackLegend sessions={ds} tracks={tracks}/></div>
-        <RoomTimeline sessions={ds} tracks={tracks} sTypes={sTypes} speakers={speakers} date={d} onOpen={s=>setModal(s)}/></section>})}</>:
+        <RoomTimeline sessions={ds} tracks={tracks} sTypes={sTypes} speakers={speakers} date={d} onOpen={s=>setModal(s)} demoClock={isDemo?640:null}/></section>})}</>:
     <>{dates.map(d=>{const ds=sorted.filter(s=>s.date===d);const dl=new Date(d+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
       return <section key={d} style={{marginBottom:24}}><h2 className="tl-time">{dl} <span style={{fontWeight:400,color:'var(--t2)'}}>· {ds.length} session{ds.length!==1?'s':''}</span></h2>
       <div className="panel rows">{ds.map(s=>{const spks=s.speakers.map(id=>speakers.find(x=>x.id===id)).filter(Boolean);const tcol=trackColor(s.track);
@@ -1089,10 +1099,10 @@ function AttendeeSchedulePage({sessions,speakers,sTypes,tags,event,curUser,atten
   return <div><div className="ph"><div><div className="pt">My Schedule</div><div className="ps">{event.name||'Event'}{event.date?' · '+eventDates(event):''}</div></div></div>
     {mySessions.length===0?<div style={{textAlign:'center',padding:'60px 20px',color:'var(--t3)'}}><div className="empty-ico">{I.calendar}</div><div style={{fontSize:14,fontWeight:600,color:'var(--t2)',marginBottom:4}}>No sessions registered yet</div><div style={{fontSize:12}}>Browse sessions and sign up to build your personal schedule.</div></div>:
     <>{[...new Set(mySessions.map(s=>s.date))].map(d=><section key={d} style={{marginBottom:20}}><h2 className="tl-time">{d?new Date(d+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}):'Date to be announced'}</h2><div className="lc">{mySessions.filter(s=>s.date===d).map(s=>{const spks=s.speakers.map(id=>speakers.find(x=>x.id===id)).filter(Boolean);const tc=(sTypes||[]).find(x=>x.value===s.type)?.color||'var(--acc)';
-      return <div key={s.id} className="li" style={{padding:'12px 18px',display:'flex',alignItems:'center',gap:12}}>
-        <div style={{minWidth:65,flexShrink:0}}><div style={{fontSize:13,fontWeight:600}}>{fmt12(s.startTime)}</div><div style={{fontSize:12,color:'var(--t3)'}}>{fmt12(s.endTime)}</div></div>
-        <div style={{flex:1,minWidth:0}}><div style={{fontSize:13,fontWeight:600}}>{s.title}</div><div style={{fontSize:12,color:'var(--t2)',marginTop:2}}><STag type={s.type} types={sTypes}/> {s.room&&`· ${s.room}`}</div>{spks.length>0&&<div style={{fontSize:12,color:'var(--t3)',marginTop:2}}>{spks.map(x=>x.name).join(', ')}</div>}</div>
-        <button className="btn btn-s btn-sm" style={{color:'var(--err)'}} onClick={()=>{const att=attendees.find(a=>a.email===curUser.email);if(att){setAttendees(p=>p.map(a=>a.id===att.id?{...a,signups:(a.signups||[]).filter(x=>x!==s.id)}:a));doSave()}}}>Remove</button>
+      return <div key={s.id} className="li ms-row">
+        <div className="ms-time"><span>{fmt12(s.startTime)}</span><span>{fmt12(s.endTime)}</span></div>
+        <div style={{flex:1,minWidth:0}}><div style={{fontSize:13,fontWeight:600}}>{s.title}</div><div style={{fontSize:12,color:'var(--t2)',marginTop:2}}><STag type={s.type} types={sTypes}/> {s.room&&<span style={{whiteSpace:'nowrap'}}>· {s.room}</span>}</div>{spks.length>0&&<div style={{fontSize:12,color:'var(--t3)',marginTop:2}}>{spks.map(x=>x.name).join(', ')}</div>}</div>
+        <button className="btn btn-g btn-sm danger ms-act" aria-label={'Remove '+s.title+' from my schedule'} onClick={()=>{const att=attendees.find(a=>a.email===curUser.email);if(att){setAttendees(p=>p.map(a=>a.id===att.id?{...a,signups:(a.signups||[]).filter(x=>x!==s.id)}:a));doSave()}}}>Remove</button>
       </div>})}</div></section>)}</>}
   </div>;
 }
@@ -1162,13 +1172,13 @@ function IntegrationsPage(){
   const integrations=[
     {name:'Salesforce',desc:'Sync attendees, contacts, and event data with Salesforce CRM. Map fields, automate lead capture, and track engagement.',icon:'SF',color:'#00A1E0',fields:['Instance URL','Client ID','Client Secret','Redirect URI']},
     {name:'Blackthorn Events',desc:'Connect with Blackthorn for payment processing, registration management, and Salesforce-native event workflows.',icon:'BT',color:'#1B2559',fields:['Org ID','API Token','Webhook URL']},
-    {name:'Zapier',desc:'Connect Eventide to 5,000+ apps. Automate registrations, notifications, CRM updates, and more.',icon:'⚡',color:'#FF4A00',fields:['Webhook URL','API Key']},
-    {name:'Slack',desc:'Send event notifications, speaker updates, and schedule changes directly to Slack channels.',icon:'#',color:'#4A154B',fields:['Workspace URL','Bot Token','Default Channel']},
+    {name:'Zapier',desc:'Connect Eventide to 5,000+ apps. Automate registrations, notifications, CRM updates, and more.',icon:'Z',color:'#FF4A00',fields:['Webhook URL','API Key']},
+    {name:'Slack',desc:'Send event notifications, speaker updates, and schedule changes directly to Slack channels.',icon:'SL',color:'#4A154B',fields:['Workspace URL','Bot Token','Default Channel']},
     {name:'HubSpot',desc:'Sync attendee data with HubSpot CRM. Track event engagement and automate follow-up workflows.',icon:'HS',color:'#FF7A59',fields:['API Key','Portal ID','Pipeline ID']},
     {name:'Stripe',desc:'Accept payments for tickets, workshops, and VIP packages with Stripe payment processing.',icon:'S',color:'#635BFF',fields:['Publishable Key','Secret Key','Webhook Secret']},
     {name:'Google Calendar',desc:'Push session schedules to Google Calendar. Let attendees add sessions to their personal calendars.',icon:'G',color:'#4285F4',fields:['Client ID','Client Secret','Calendar ID']},
     {name:'Mailchimp',desc:'Sync attendee lists and automate email campaigns for pre-event, during, and post-event communications.',icon:'MC',color:'#FFE01B',fields:['API Key','Server Prefix','Audience ID']},
-    {name:'Mobile App',desc:'Native mobile companion app with live schedule, push notifications, networking, and QR check-in. Share the registration link with attendees.',icon:'📱',color:'#00BE99',fields:['App Bundle ID','Push Notification Key','Deep Link Domain']},
+    {name:'Mobile App',desc:'Native mobile companion app with live schedule, push notifications, networking, and QR check-in. Share the registration link with attendees.',icon:'APP',color:'#00BE99',fields:['App Bundle ID','Push Notification Key','Deep Link Domain']},
     {name:'REST API',desc:'Full REST API access for custom integrations. Build your own connections to any system.',icon:'{}',color:'#00BE99',fields:['API Endpoint','API Key','Webhook Secret']},
   ];
   const isConnected=(name)=>configs[name]?.enabled;
@@ -1497,7 +1507,7 @@ export default function App(){
     {section:'Manage'},{id:'sessions',label:'Sessions',icon:I.layers,count:sessions.length},{id:'speakers',label:'Speakers',icon:I.mic,count:speakers.length},{id:'attendees',label:'Attendees',icon:I.users,count:attendees.length},
     {section:'Configure'},{id:'labels',label:'Labels & Tags',icon:I.tag},
     {section:'Engage'},{id:'announcements',label:'Activity Feed',icon:I.megaphone,count:announcements.length},{id:'documents',label:'Documents',icon:I.folder,count:documents.length},
-    {section:'Publish'},{id:'agenda',label:'Agenda Builder',icon:I.palette},{id:'integrations',label:'Integrations',icon:I.grid},
+    {section:'Publish'},{id:'agenda',label:'Agenda Builder',icon:I.palette},{id:'integrations',label:'Integrations',icon:I.plug},
     {section:'Admin'},{id:'team',label:'Team',icon:I.users},{id:'profile',label:'My Profile',icon:I.user},
     ...(isOwner?[{id:'accounts',label:'Accounts',icon:I.building}]:[]),
     {section:''},{id:'settings',label:'Settings',icon:I.settings},
@@ -1543,8 +1553,8 @@ export default function App(){
     <main className="mn" aria-busy={dataLoading}>
       {saveError&&<div className="save-banner" role="alert"><span>{saveError==='conflict'?'Someone else changed this event, so your last change was not saved. Reload to get the latest version.':'Your last change could not be saved. It is still on this screen; try again.'}</span>{saveError==='conflict'?<button className="btn btn-s btn-sm" onClick={()=>loadAcct(curAcct,curEventId)}>Reload event</button>:<button className="btn btn-s btn-sm" onClick={()=>doSave()}>Try again</button>}</div>}
       {dataLoading?<div className="panel-empty" role="status" style={{padding:"64px 20px"}}>Loading event data…</div>:loadError?<div className="panel" role="alert"><div className="panel-empty" style={{padding:"48px 20px"}}><div style={{fontSize:15,fontWeight:600,color:"var(--t1)",marginBottom:4}}>Couldn't load this event</div><div style={{marginBottom:16}}>Eventide couldn't reach the database. Nothing has been changed; editing is paused until the event loads.</div><button className="btn btn-p" onClick={()=>loadAcct(curAcct,curEventId)}>Try again</button></div></div>:<>
-      {page==='dashboard'&&<DashboardPage onNewSession={()=>{setOpenNewSession(true);setPage('sessions')}} tracks={tracks} speakers={speakers} sessions={sessions} attendees={attendees} sTypes={sTypes} event={event} announcements={announcements} ticketTypes={ticketTypes}/>}
-      {page==='sessions'&&<SessionsPage autoNew={openNewSession} onAutoNewDone={()=>setOpenNewSession(false)} sessions={sessions} speakers={speakers} setSessions={setSessions} sTypes={sTypes} tags={tags} tracks={tracks} doSave={doSave} documents={documents} setDocuments={setDocuments} attendees={attendees}/>}
+      {page==='dashboard'&&<DashboardPage isDemo={curAcct?.id==='acct-demo'} onNewSession={()=>{setOpenNewSession(true);setPage('sessions')}} tracks={tracks} speakers={speakers} sessions={sessions} attendees={attendees} sTypes={sTypes} event={event} announcements={announcements} ticketTypes={ticketTypes}/>}
+      {page==='sessions'&&<SessionsPage isDemo={curAcct?.id==='acct-demo'} autoNew={openNewSession} onAutoNewDone={()=>setOpenNewSession(false)} sessions={sessions} speakers={speakers} setSessions={setSessions} sTypes={sTypes} tags={tags} tracks={tracks} doSave={doSave} documents={documents} setDocuments={setDocuments} attendees={attendees}/>}
       {page==='speakers'&&<SpeakersPage speakers={speakers} sessions={sessions} setSpeakers={setSpeakers} sTypes={sTypes} doSave={doSave}/>}
       {page==='attendees'&&<AttendeesPage attendees={attendees} setAttendees={setAttendees} doSave={doSave} ticketTypes={ticketTypes}/>}
       {page==='labels'&&<LabelsPage sTypes={sTypes} setSTypes={setSTypes} tags={tags} setTags={setTags} ticketTypes={ticketTypes} setTicketTypes={setTicketTypes} tracks={tracks} setTracks={setTracks} doSave={doSave}/>}
