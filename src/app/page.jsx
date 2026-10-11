@@ -708,6 +708,9 @@ function DashboardPage({speakers,sessions,attendees,sTypes,event,announcements,t
   const nearFull=sessionsWithCap.filter(s=>{const rc=attendees.filter(a=>(a.signups||[]).includes(s.id)).length;return rc>=s.capacity*0.8});
   const dateStr=eventDates(event);
   const pctCk=attendees.length?Math.round(ck/attendees.length*100):0;
+  const days=[...new Set(sessions.map(s=>s.date).filter(Boolean))].sort();
+  const[day,setDay]=useState(null);const shownDay=day&&days.includes(day)?day:(days.includes(event?.date)?event.date:days[0]);
+  const dayLabel=(d,opts={weekday:'long',month:'long',day:'numeric'})=>d?new Date(d+'T12:00:00').toLocaleDateString('en-US',opts):'';
   return <div>
     <div className="ph"><div><h1 className="pt">{event?.name||'Dashboard'}</h1><div className="ps">{[event?.name?'Dashboard':null,dateStr,event?.location].filter(Boolean).join(' · ')}</div></div>{onNewSession&&<button className="btn btn-p" onClick={onNewSession}>{I.plus} New session</button>}</div>
 
@@ -722,8 +725,9 @@ function DashboardPage({speakers,sessions,attendees,sTypes,event,announcements,t
     {sessions.length===0?<div className="panel"><div className="panel-empty" style={{padding:'48px 20px'}}><div style={{fontSize:15,fontWeight:600,color:'var(--t1)',marginBottom:4}}>Welcome to Eventide</div><div>Get started by adding sessions, speakers, and attendees.</div></div></div>:<>
 
     <section className="panel" style={{marginBottom:16}} aria-labelledby="rt-h">
-      <div className="panel-h"><div><div className="panel-t" id="rt-h">Schedule by room</div><div className="panel-m">{dateStr}</div></div><TrackLegend sessions={sessions} tracks={tracks}/></div>
-      <RoomTimeline sessions={sessions} tracks={tracks} sTypes={sTypes} speakers={speakers} date={event?.date}/>
+      <div className="panel-h" style={{flexWrap:'wrap'}}><div><div className="panel-t" id="rt-h">Schedule by room</div><div className="panel-m">{dayLabel(shownDay)}</div></div>
+        <div style={{display:'flex',alignItems:'center',gap:16,flexWrap:'wrap'}}>{days.length>1&&<div className="tabs" role="tablist" aria-label="Day">{days.map(d=><button key={d} type="button" role="tab" aria-selected={d===shownDay} className={`tab${d===shownDay?' act':''}`} onClick={()=>setDay(d)}>{dayLabel(d,{weekday:'short',month:'short',day:'numeric'})}</button>)}</div>}<TrackLegend sessions={sessions.filter(s=>s.date===shownDay)} tracks={tracks}/></div></div>
+      <RoomTimeline sessions={sessions} tracks={tracks} sTypes={sTypes} speakers={speakers} date={shownDay}/>
     </section>
 
     <div className="dash-grid">
