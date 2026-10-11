@@ -766,9 +766,9 @@ function DashboardPage({speakers,sessions,attendees,sTypes,event,announcements,t
     {sessions.length===0?<div className="panel"><div className="panel-empty" style={{padding:'48px 20px'}}><div style={{fontSize:15,fontWeight:600,color:'var(--t1)',marginBottom:4}}>Welcome to Eventide</div><div>Get started by adding sessions, speakers, and attendees.</div></div></div>:<>
 
     <section className="panel" style={{marginBottom:16}} aria-labelledby="rt-h">
-      <div className="panel-h" style={{flexWrap:'wrap'}}><div><div className="panel-t" id="rt-h">Schedule by room</div><div className="panel-m">{dayLabel(shownDay)}{isDemo?' · demo clock':''}</div></div>
+      <div className="panel-h" style={{flexWrap:'wrap'}}><div><div className="panel-t" id="rt-h">Schedule by room</div><div className="panel-m">{dayLabel(shownDay)}{isDemo&&shownDay===days[0]?' · demo clock':''}</div></div>
         <div style={{display:'flex',alignItems:'center',gap:16,flexWrap:'wrap'}}>{days.length>1&&<div className="tabs" role="tablist" aria-label="Day">{days.map(d=><button key={d} type="button" role="tab" aria-selected={d===shownDay} className={`tab${d===shownDay?' act':''}`} onClick={()=>setDay(d)}>{dayLabel(d,{weekday:'short',month:'short',day:'numeric'})}</button>)}</div>}{new Set(sessions.filter(s=>s.date===shownDay).map(s=>s.room)).size<=6&&<TrackLegend sessions={sessions.filter(s=>s.date===shownDay)} tracks={tracks}/>}</div></div>
-      <RoomTimeline sessions={sessions} tracks={tracks} sTypes={sTypes} speakers={speakers} date={shownDay} demoClock={isDemo?640:null} maxRooms={8} filterable/>
+      <RoomTimeline sessions={sessions} tracks={tracks} sTypes={sTypes} speakers={speakers} date={shownDay} demoClock={isDemo&&shownDay===days[0]?640:null} maxRooms={8} filterable/>
     </section>
 
     <div className="dash-grid">
@@ -854,7 +854,7 @@ function SessionsPage({sessions,speakers,setSessions,sTypes,tags,tracks,doSave,d
     fil.length===0?<div className="panel"><div className="panel-empty" style={{padding:'48px 20px'}}>No matching sessions</div></div>:
     view==='timeline'?<>{dates.map(d=>{const ds=sorted.filter(s=>s.date===d);const dl=new Date(d+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
       return <section key={d} className="panel" style={{marginBottom:16}}><div className="panel-h"><div><div className="panel-t">{dl}</div><div className="panel-m">{ds.length} session{ds.length!==1?'s':''} · select a block to edit</div></div>{new Set(ds.map(s=>s.room)).size<=6&&<TrackLegend sessions={ds} tracks={tracks}/>}</div>
-        <RoomTimeline sessions={ds} tracks={tracks} sTypes={sTypes} speakers={speakers} date={d} onOpen={s=>setModal(s)} demoClock={isDemo?640:null} filterable/></section>})}</>:
+        <RoomTimeline sessions={ds} tracks={tracks} sTypes={sTypes} speakers={speakers} date={d} onOpen={s=>setModal(s)} demoClock={isDemo&&d===dates[0]?640:null} filterable/></section>})}</>:
     <>{dates.map(d=>{const ds=sorted.filter(s=>s.date===d);const dl=new Date(d+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
       return <section key={d} style={{marginBottom:24}}><h2 className="tl-time">{dl} <span style={{fontWeight:400,color:'var(--t2)'}}>· {ds.length} session{ds.length!==1?'s':''}</span></h2>
       <div className="panel rows">{ds.map(s=>{const spks=s.speakers.map(id=>speakers.find(x=>x.id===id)).filter(Boolean);const tcol=trackColor(s.track);
