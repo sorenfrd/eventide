@@ -33,10 +33,18 @@ once the new schema is in place.
    The demo passwords match what the login screen shows. Change them here if you change that list.
 3. **Add `SUPABASE_SECRET_KEY`** to Vercel (Production and Preview).
 4. **Rebuild the database**: SQL Editor → New query → paste all of `db/01-schema.sql` → Run.
-   Then a new query with `db/02-demo-data.sql` → Run, then `db/03-hardening.sql` → Run.
+   Then a new query with `db/02-demo-data.sql` → Run, then `db/03-hardening.sql` → Run,
+   then `db/04-save-event.sql` → Run.
    The first script deletes every existing Eventide row. The RLS warning the editor shows
    for the first script is a false alarm: RLS is enabled further down the script.
 5. **Deploy** the matching app code (merge to `main`).
+
+## How saving works
+
+Every change saves the whole event through `public.save_event`, in one transaction: it either
+fully succeeds or changes nothing, and the app shows an error instead of "Saved!" when it fails.
+Each event has a version number; if two people edit the same event, the later save is refused
+and the app asks them to reload instead of overwriting the other person's work.
 
 ## How access works
 
