@@ -1,16 +1,16 @@
 import { ImageResponse } from 'next/og';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 
 export const alt = 'Eventide: event management with a room-by-room schedule';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
-// Geist from Google Fonts. An older user agent makes the CSS API return TrueType,
-// which ImageResponse can read. Falls back to the default face if unavailable.
-async function geist(weight: number) {
+// Geist is bundled (src/app/fonts, SIL Open Font License) because the image
+// renderer needs TrueType and Google Fonts serves Geist only as WOFF2.
+async function geist(file: string) {
   try {
-    const css = await (await fetch(`https://fonts.googleapis.com/css2?family=Geist:wght@${weight}`, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 6.1; rv:40.0) Gecko/20100101 Firefox/40.0' } })).text();
-    const url = css.match(/src: url\((.+?)\) format\('(?:opentype|truetype)'\)/)?.[1];
-    return url ? await (await fetch(url)).arrayBuffer() : null;
+    return (await readFile(join(process.cwd(), 'src/app/fonts', file))).buffer as ArrayBuffer;
   } catch {
     return null;
   }
@@ -26,7 +26,7 @@ const rooms: [string, [number, number, string, string][]][] = [
 ];
 
 export default async function OpengraphImage() {
-  const [regular, bold] = await Promise.all([geist(400), geist(700)]);
+  const [regular, bold] = await Promise.all([geist('Geist-Regular.ttf'), geist('Geist-Bold.ttf')]);
   const fonts = [regular && { name: 'Geist', data: regular, weight: 400 as const, style: 'normal' as const }, bold && { name: 'Geist', data: bold, weight: 700 as const, style: 'normal' as const }].filter(Boolean) as { name: string; data: ArrayBuffer; weight: 400 | 700; style: 'normal' }[];
   const laneW = 760;
   const x = (h: number) => ((h - 9) / 8) * laneW;

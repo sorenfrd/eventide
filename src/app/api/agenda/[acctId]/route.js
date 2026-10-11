@@ -86,7 +86,7 @@ async function loadAcctData(sb, acctId) {
     startTime: s.start_time?.slice(0, 5) || "",
     endTime: s.end_time?.slice(0, 5) || "",
     date: s.date || "", type: s.type, room: s.room,
-    breakoutNum: s.breakout_num || 0, capacity: s.capacity || 0,
+    breakoutNum: s.breakout_num && s.breakout_num !== "0" ? s.breakout_num : "", capacity: s.capacity || 0,
     speakers: s.speaker_ids || [], tags: s.tag_ids || [], signups: [],
   }));
 
@@ -114,6 +114,8 @@ async function loadAcctData(sb, acctId) {
 // This is a standalone copy of genAgendaHTML from event-manager.jsx
 // adapted for Node.js (no JSX, no React).
 // ═══════════════════════════════════════════════════════════════════
+// A breakout is any non-empty label ("2", "A", "Track B"); 0 and blank mean none.
+const hasBreakout = (v) => v != null && String(v).trim() !== '' && String(v).trim() !== '0';
 function genAgendaHTML(sessions, speakers, event, colors, layout, features, sTypes, tags) {
   const c = colors;
   const sorted = [...sessions].sort((a, b) =>
@@ -122,7 +124,7 @@ function genAgendaHTML(sessions, speakers, event, colors, layout, features, sTyp
       : a.date.localeCompare(b.date)
   );
   const dates = [...new Set(sorted.map((s) => s.date))];
-  const hasConcurrent = sorted.some((s) => s.breakoutNum > 0);
+  const hasConcurrent = sorted.some((s) => hasBreakout(s.breakoutNum));
   const br = { sharp: "0px", soft: "8px", round: "16px", pill: "24px" }[layout.borderRadius] || "12px";
   const padMap = {
     compact: ["12px 16px", "6px", "12px", "16px", "13px", "11px", "9px", "15px"],
@@ -199,14 +201,14 @@ function genAgendaHTML(sessions, speakers, event, colors, layout, features, sTyp
       : `style="`;
 
     const tagHTML = sTags.map((t) => `<span style="font-size:11px;font-weight:600;padding:2px 6px;border-radius:10px;background:${t.color}22;color:color-mix(in srgb, ${t.color} 40%, ${c.text})">${t.label}</span>`).join("");
-    const boHTML = s.breakoutNum > 0 ? `<span style="font-size:11px;font-weight:600;padding:2px 6px;border-radius:10px;background:${c.accent}15;color:${c.accent}">Breakout ${s.breakoutNum}</span>` : "";
+    const boHTML = hasBreakout(s.breakoutNum) ? `<span style="font-size:11px;font-weight:600;padding:2px 6px;border-radius:10px;background:${c.accent}15;color:${c.accent}">Breakout ${s.breakoutNum}</span>` : "";
     const typeHTML = features.showType ? `<span style="font-size:${fs2};font-weight:700;padding:2px 8px;border-radius:12px;background:${tc}22;color:color-mix(in srgb, ${tc} 40%, ${c.text})">${td?.label || s.type}</span>` : "";
     const trackHTML = features.showTrack && s.track ? `<span style="font-size:${fs2};color:${c.textDim}">${s.track}</span>` : "";
     const roomHTML = features.showRoom && s.room ? `<div style="font-size:${fs2};color:${c.textDim};margin-top:2px">${s.room}</div>` : "";
     const hintHTML = pop ? `<div class="s-h" style="font-size:11px;color:${c.accent};margin-top:4px">Click for details</div>` : "";
 
     if (inGrid) {
-      return `<div class="agenda-card" data-title="${s.title.toLowerCase()}" data-tags="${sTags.map((t) => t.label.toLowerCase()).join(",")}" data-type="${s.type}" data-breakout="${s.breakoutNum}" data-time="${s.startTime}" ${clk}${cardCSS}border-radius:${br};padding:${cPad};${features.accentBorder ? `border-left:3px solid ${tc};` : ""}display:flex;flex-direction:column;height:100%;min-width:0;overflow:hidden;">
+      return `<div class="agenda-card" data-title="${s.title.toLowerCase()}" data-tags="${sTags.map((t) => t.label.toLowerCase()).join(",")}" data-type="${s.type}" data-breakout="${String(s.breakoutNum??'').replace(/"/g,'&quot;')}" data-time="${s.startTime}" ${clk}${cardCSS}border-radius:${br};padding:${cPad};${features.accentBorder ? `border-left:3px solid ${tc};` : ""}display:flex;flex-direction:column;height:100%;min-width:0;overflow:hidden;">
         <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap">
           <div style="flex:1;min-width:0"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px">${typeHTML}${trackHTML}</div><div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:4px">${tagHTML}${boHTML}</div></div>
           <div style="text-align:right;flex-shrink:0;white-space:nowrap"><div style="font-size:${fs0};font-weight:600;color:${c.text}">${fmt12(s.startTime)} – ${fmt12(s.endTime)}</div>${roomHTML}${hintHTML}</div>
@@ -218,7 +220,7 @@ function genAgendaHTML(sessions, speakers, event, colors, layout, features, sTyp
       </div>`;
     }
 
-    return `<div class="agenda-card" data-title="${s.title.toLowerCase()}" data-tags="${sTags.map((t) => t.label.toLowerCase()).join(",")}" data-type="${s.type}" data-breakout="${s.breakoutNum}" data-time="${s.startTime}" ${clk}${cardCSS}border-radius:${br};padding:${cPad};margin-bottom:${cGap};${features.accentBorder ? `border-left:3px solid ${tc};` : ""}">
+    return `<div class="agenda-card" data-title="${s.title.toLowerCase()}" data-tags="${sTags.map((t) => t.label.toLowerCase()).join(",")}" data-type="${s.type}" data-breakout="${String(s.breakoutNum??'').replace(/"/g,'&quot;')}" data-time="${s.startTime}" ${clk}${cardCSS}border-radius:${br};padding:${cPad};margin-bottom:${cGap};${features.accentBorder ? `border-left:3px solid ${tc};` : ""}">
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:${secGap};flex-wrap:wrap">
         <div style="flex:1;min-width:0"><div style="font-family:${c.fontDisplay};font-size:${fsT};font-weight:600;color:${c.text};line-height:1.3">${s.title}</div><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;margin-bottom:2px">${typeHTML}${trackHTML}${tagHTML}${boHTML}</div>
           ${collapsed}${!pop && features.enableSignups ? signupBtn : ""}
@@ -247,7 +249,7 @@ function genAgendaHTML(sessions, speakers, event, colors, layout, features, sTyp
       const dl = new Date(date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
       const maxC = parseInt(layout.maxColumns) || 3;
       const cols = Math.min(ss.length, maxC);
-      const hasBO = ss.some((x) => (x.breakoutNum || 0) > 0);
+      const hasBO = ss.some((x) => hasBreakout(x.breakoutNum));
       return `<div class="time-slot" style="margin-bottom:${hGap}"><div style="font-size:${fs2};font-weight:700;color:${c.textDim};margin-bottom:8px">${dl} · ${time}${hasBO ? " — Breakout" : ""}</div><div class="agenda-grid" style="display:grid;grid-template-columns:repeat(${cols},1fr);gap:${gridGap};align-items:stretch">${ss.map((s) => sessionCard(s, ss.length > 1)).join("")}</div></div>`;
     }).join("");
   } else {
@@ -263,7 +265,7 @@ function genAgendaHTML(sessions, speakers, event, colors, layout, features, sTyp
   const fmtD = (d) => new Date(d + "T12:00:00").toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
   const eventDate = event.date ? fmtD(event.date) + (event.endDate && event.endDate !== event.date ? " – " + fmtD(event.endDate) : "") : "";
 
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link href="${fUrl}" rel="stylesheet">
 <style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:${c.fontBody};background:${c.transparentBg?'transparent':c.bg};color:${c.text};-webkit-font-smoothing:antialiased;padding:${layout.padding};max-width:${layout.maxWidth};margin:0 auto}
 .agenda-card{transition:transform .15s,opacity .15s}.agenda-card:hover{transform:translateY(-1px)}
@@ -278,7 +280,7 @@ var currentTagFilter='';
 function filterAgenda(){var q=(document.getElementById('agenda-search')?.value||'').toLowerCase();document.querySelectorAll('.agenda-card').forEach(function(el){var matchSearch=!q||(el.getAttribute('data-title')||'').includes(q)||(el.getAttribute('data-tags')||'').includes(q);var matchTag=!currentTagFilter||(el.getAttribute('data-tags')||'').includes(currentTagFilter);el.style.display=(matchSearch&&matchTag)?'':'none'});updateSlotVisibility()}
 function filterByTag(tag){currentTagFilter=tag;document.querySelectorAll('.tag-btn').forEach(function(b){b.style.boxShadow=b.getAttribute('data-tag')===tag||(!tag&&!b.getAttribute('data-tag'))?'inset 0 0 0 1.5px currentColor':'none'});filterAgenda()}
 function updateSlotVisibility(){document.querySelectorAll('.time-slot').forEach(function(slot){var cards=slot.querySelectorAll('.agenda-card');var anyVisible=false;cards.forEach(function(c){if(c.style.display!=='none')anyVisible=true});slot.style.display=anyVisible?'':'none'})}
-function sortAgenda(by){var c=document.getElementById('agenda-body');if(!c)return;var cards=[].slice.call(c.querySelectorAll('.agenda-card'));cards.sort(function(a,b){if(by==='title')return(a.getAttribute('data-title')||'').localeCompare(b.getAttribute('data-title')||'');if(by==='type')return(a.getAttribute('data-type')||'').localeCompare(b.getAttribute('data-type')||'');if(by==='breakout')return(parseInt(a.getAttribute('data-breakout'))||0)-(parseInt(b.getAttribute('data-breakout'))||0);return(a.getAttribute('data-time')||'').localeCompare(b.getAttribute('data-time')||'')});cards.forEach(function(x){c.appendChild(x)});document.querySelectorAll('.sort-btn').forEach(function(b){var on=b.getAttribute('data-sort')===by;b.setAttribute('aria-pressed',on);b.style.background=on?'${c.text}':'${c.surface}';b.style.borderColor=on?'${c.text}':'${c.border}';b.style.color=on?'${c.bg}':'${c.textDim}'})}
+function sortAgenda(by){var c=document.getElementById('agenda-body');if(!c)return;var cards=[].slice.call(c.querySelectorAll('.agenda-card'));cards.sort(function(a,b){if(by==='title')return(a.getAttribute('data-title')||'').localeCompare(b.getAttribute('data-title')||'');if(by==='type')return(a.getAttribute('data-type')||'').localeCompare(b.getAttribute('data-type')||'');if(by==='breakout')return(a.getAttribute('data-breakout')||'').localeCompare(b.getAttribute('data-breakout')||'',undefined,{numeric:true});return(a.getAttribute('data-time')||'').localeCompare(b.getAttribute('data-time')||'')});cards.forEach(function(x){c.appendChild(x)});document.querySelectorAll('.sort-btn').forEach(function(b){var on=b.getAttribute('data-sort')===by;b.setAttribute('aria-pressed',on);b.style.background=on?'${c.text}':'${c.surface}';b.style.borderColor=on?'${c.text}':'${c.border}';b.style.color=on?'${c.bg}':'${c.textDim}'})}
 function showSpeakerModal(id){
   if(typeof event!=='undefined'&&event.stopPropagation)event.stopPropagation();
   var sp=speakerData.find(function(s){return s.id===id});if(!sp)return;

@@ -114,7 +114,7 @@ const loadAcctData = async (acctId, eventId) => {
       id: s.id, title: s.title, description: s.description, track: s.track,
       startTime: s.start_time?.slice(0, 5) || '', endTime: s.end_time?.slice(0, 5) || '',
       date: s.date || '', type: s.type, room: s.room,
-      breakoutNum: s.breakout_num || 0, capacity: s.capacity || 0,
+      breakoutNum: s.breakout_num && s.breakout_num !== '0' ? s.breakout_num : '', capacity: s.capacity || 0,
       speakers: s.speaker_ids || [], tags: s.tag_ids || [], signups: []
     }));
     const attendees = (atData || []).map(a => {
@@ -328,7 +328,7 @@ body{font-family:var(--font);font-size:14px;line-height:1.5;background:var(--bg)
 .rt-blk span{display:block;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 button.rt-blk{cursor:pointer}button.rt-blk:hover{filter:brightness(.97)}
 .rt-blk.live{box-shadow:0 0 0 2px var(--s1),0 0 0 3px var(--t1)}
-.rt-now{position:absolute;top:0;bottom:0;width:2px;background:var(--err);z-index:2;pointer-events:none}
+.rt-now{position:absolute;top:0;bottom:0;width:2px;background:var(--err);z-index:0;pointer-events:none}.rt-lane{z-index:1}.rt-blk{z-index:1}
 .rt-now em{position:absolute;top:-22px;z-index:3;left:50%;transform:translateX(-50%);font-style:normal;font-size:11px;font-weight:600;color:#fff;background:var(--err);padding:1px 6px;border-radius:4px;white-space:nowrap}
 .rt-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--t2)}
 .rt-legend span{display:inline-flex;align-items:center;gap:6px}.rt-legend i{width:10px;height:10px;border-radius:3px;display:block}
@@ -477,13 +477,13 @@ function SpeakerForm({speaker,onSave,onClose}){
     <div className="factions"><button className="btn btn-s" onClick={onClose}>Cancel</button><button className="btn btn-p" onClick={()=>{if(f.name)onSave({...f,id:f.id||`s-${uid()}`})}}>{speaker?'Update':'Add'}</button></div></>;
 }
 function SessionForm({session,speakers,sTypes,tags,tracks,onSave,onClose,documents,setDocuments,doSave}){
-  const[f,setF]=useState(session||{title:'',description:'',track:'Main Stage',startTime:'09:00',endTime:'10:00',date:'2026-03-15',speakers:[],type:sTypes[0]?.value||'talk',room:'',tags:[],breakoutNum:0,signups:[]});
+  const[f,setF]=useState(session||{title:'',description:'',track:'Main Stage',startTime:'09:00',endTime:'10:00',date:'2026-03-15',speakers:[],type:sTypes[0]?.value||'talk',room:'',tags:[],breakoutNum:'',signups:[]});
   const set=(k,v)=>setF(p=>({...p,[k]:v}));const tog=(k,id)=>set(k,f[k].includes(id)?f[k].filter(x=>x!==id):[...f[k],id]);
   return <><div className="fg"><label className="fl">Title *</label><input className="fi" value={f.title} onChange={e=>set('title',e.target.value)}/></div>
     <div className="fg"><label className="fl">Description</label><textarea className="fta" value={f.description} onChange={e=>set('description',e.target.value)} style={{minHeight:80}}/></div>
     <div className="frow"><div className="fg"><label className="fl">Type</label><select className="fsel" value={f.type} onChange={e=>set('type',e.target.value)}>{sTypes.map(t=><option key={t.value} value={t.value}>{t.label}</option>)}</select></div><div className="fg"><label className="fl">Track</label><select className="fsel" value={f.track} onChange={e=>set('track',e.target.value)}><option value="">None</option>{(tracks||[]).map(t=><option key={t.id} value={t.label}>{t.label}</option>)}</select></div></div>
     <div className="frow"><div className="fg"><label className="fl">Date</label><input className="fi" type="date" value={f.date} onChange={e=>set('date',e.target.value)}/></div><div className="fg"><label className="fl">Start</label><input className="fi" type="time" value={f.startTime} onChange={e=>set('startTime',e.target.value)}/></div><div className="fg"><label className="fl">End</label><input className="fi" type="time" value={f.endTime} onChange={e=>set('endTime',e.target.value)}/></div></div>
-    <div className="frow"><div className="fg"><label className="fl">Room</label><input className="fi" value={f.room} onChange={e=>set('room',e.target.value)}/></div><div className="fg"><label className="fl">Breakout #</label><input className="fi" type="number" min="0" value={f.breakoutNum} onChange={e=>set('breakoutNum',parseInt(e.target.value)||0)}/></div><div className="fg"><label className="fl">Registration Limit</label><input className="fi" type="number" min="0" value={f.capacity||0} onChange={e=>set('capacity',parseInt(e.target.value)||0)} placeholder="0 = unlimited"/><div style={{fontSize:12,color:'var(--t3)',marginTop:3}}>Set to 0 for unlimited registrations</div></div></div>
+    <div className="frow"><div className="fg"><label className="fl">Room</label><input className="fi" value={f.room} onChange={e=>set('room',e.target.value)}/></div><div className="fg"><label className="fl" htmlFor="sf-breakout">Breakout</label><input id="sf-breakout" className="fi" value={f.breakoutNum&&String(f.breakoutNum)!=='0'?f.breakoutNum:''} onChange={e=>set('breakoutNum',e.target.value)} placeholder="e.g. 2, A or Track B"/></div><div className="fg"><label className="fl">Registration Limit</label><input className="fi" inputMode="numeric" pattern="[0-9]*" aria-describedby="sf-cap-help" value={f.capacity?String(f.capacity):''} onChange={e=>set('capacity',e.target.value.replace(/[^0-9]/g,''))} placeholder="Unlimited"/><div id="sf-cap-help" style={{fontSize:12,color:'var(--t3)',marginTop:3}}>Leave empty for unlimited registrations</div></div></div>
     <div className="fg"><label className="fl">Speakers</label><div style={{display:'flex',flexWrap:'wrap',gap:6}}>{speakers.map(s=><button key={s.id} type="button" className={`btn btn-sm ${f.speakers.includes(s.id)?'btn-p':'btn-s'}`} onClick={()=>tog('speakers',s.id)}>{s.name}</button>)}</div></div>
     <div className="fg"><label className="fl">Tags</label><div style={{display:'flex',flexWrap:'wrap',gap:6}}>{tags.map(t=><button key={t.id} type="button" className={`btn btn-sm ${f.tags.includes(t.id)?'btn-p':'btn-s'}`} onClick={()=>tog('tags',t.id)} style={f.tags.includes(t.id)?{background:t.color}:{}}>{t.label}</button>)}</div></div>
     {session&&documents&&<div style={{marginTop:8,paddingTop:12,borderTop:'1px solid var(--b1)'}}>
@@ -501,7 +501,7 @@ function SessionForm({session,speakers,sTypes,tags,tracks,onSave,onClose,documen
           setDocuments(p=>[...p,doc]);doSave()};r.readAsDataURL(fl)};inp.click();
       }}>{I.plus} Attach File</button></div>
     </div>}
-    <div className="factions"><button className="btn btn-s" onClick={onClose}>Cancel</button><button className="btn btn-p" onClick={()=>{if(f.title)onSave({...f,id:f.id||`ss-${uid()}`,signups:f.signups||[]})}}>{session?'Update':'Create'}</button></div></>;
+    <div className="factions"><button className="btn btn-s" onClick={onClose}>Cancel</button><button className="btn btn-p" onClick={()=>{if(f.title)onSave({...f,capacity:parseInt(f.capacity,10)||0,breakoutNum:String(f.breakoutNum??'').trim()==='0'?'':String(f.breakoutNum??'').trim(),id:f.id||`ss-${uid()}`,signups:f.signups||[]})}}>{session?'Update':'Create'}</button></div></>;
 }
 function AttendeeForm({attendee,onSave,onClose,ticketTypes}){const[f,setF]=useState(attendee||{name:'',email:'',ticket:'General',checkedIn:false});const set=(k,v)=>setF(p=>({...p,[k]:v}));return <><div className="frow"><div className="fg"><label className="fl">Name *</label><input className="fi" value={f.name} onChange={e=>set('name',e.target.value)}/></div><div className="fg"><label className="fl">Email</label><input className="fi" value={f.email} onChange={e=>set('email',e.target.value)}/></div></div><div className="fg"><label className="fl">Ticket</label><select className="fsel" value={f.ticket} onChange={e=>set('ticket',e.target.value)}>{(ticketTypes||[{label:'General'}]).map(t=><option key={t.label} value={t.label}>{t.label}</option>)}</select></div><div className="factions"><button className="btn btn-s" onClick={onClose}>Cancel</button><button className="btn btn-p" onClick={()=>{if(f.name)onSave({...f,id:f.id||`a-${uid()}`})}}>{attendee?'Update':'Add'}</button></div></>}
 function TypeTagForm({item,onSave,onClose,label}){const[f,setF]=useState(item||{value:'',label:'',color:'#6C63FF'});const set=(k,v)=>setF(p=>({...p,[k]:v}));return <><div className="frow"><div className="fg"><label className="fl">{label} *</label><input className="fi" value={f.label} onChange={e=>{set('label',e.target.value);if(!item)set('value',e.target.value.toLowerCase().replace(/[^a-z0-9]/g,''))}}/></div><div className="fg"><label className="fl">Key</label><input className="fi" value={f.value||''} onChange={e=>set('value',e.target.value)}/></div></div><div className="fg"><label className="fl">Color</label><div style={{display:'flex',gap:8,alignItems:'center'}}><input type="color" value={f.color} onChange={e=>set('color',e.target.value)} style={{width:32,height:32,border:'none',borderRadius:6,cursor:'pointer'}}/><input className="fi" value={f.color} onChange={e=>set('color',e.target.value)} style={{width:100}}/></div></div><div className="factions"><button className="btn btn-s" onClick={onClose}>Cancel</button><button className="btn btn-p" onClick={()=>{if(f.label)onSave({...f,id:f.id||`tag-${uid()}`,value:f.value||f.label.toLowerCase().replace(/[^a-z0-9]/g,'')})}}>{item?'Update':'Add'}</button></div></>}
@@ -517,9 +517,11 @@ function UserForm({user,onSave,onClose,isOwner,speakers}){
 }
 
 // ═══ AGENDA HTML GENERATOR ═══
+// A breakout is any non-empty label ("2", "A", "Track B"); 0 and blank mean none.
+const hasBreakout = (v) => v != null && String(v).trim() !== '' && String(v).trim() !== '0';
 function genAgendaHTML(sessions,speakers,event,colors,layout,features,sTypes,tags) {
   const c=colors;const sorted=[...sessions].sort((a,b)=>a.date===b.date?a.startTime.localeCompare(b.startTime):a.date.localeCompare(b.date));
-  const dates=[...new Set(sorted.map(s=>s.date))];const hasConcurrent=sorted.some(s=>s.breakoutNum>0);
+  const dates=[...new Set(sorted.map(s=>s.date))];const hasConcurrent=sorted.some(s=>hasBreakout(s.breakoutNum));
   const br={sharp:'0px',soft:'8px',round:'16px',pill:'24px'}[layout.borderRadius]||'12px';
   const padMap={compact:['12px 16px','6px','12px','16px','13px','11px','9px','15px'],normal:['18px 22px','10px','18px','24px','15px','12px','10px','18px'],spacious:['26px 30px','14px','26px','32px','17px','13px','11px','22px']};
   const[cPad,cGap,secGap,hGap,fs0,fs1,fs2,fsT]=padMap[layout.density]||padMap.normal;
@@ -562,7 +564,7 @@ function genAgendaHTML(sessions,speakers,event,colors,layout,features,sTypes,tag
 
     // For concurrent grid cards: same layout as linear but with equal height via flex column + flex:1
     if(inGrid){
-      return `<div class="agenda-card" data-title="${s.title.toLowerCase()}" data-tags="${sTags.map(t=>t.label.toLowerCase()).join(',')}" data-type="${s.type}" data-breakout="${s.breakoutNum}" data-time="${s.startTime}" ${clk}${cardCSS}border-radius:${br};padding:${cPad};${features.accentBorder?`border-left:3px solid ${tc};`:''}display:flex;flex-direction:column;height:100%;min-width:0;overflow:hidden;">
+      return `<div class="agenda-card" data-title="${s.title.toLowerCase()}" data-tags="${sTags.map(t=>t.label.toLowerCase()).join(',')}" data-type="${s.type}" data-breakout="${String(s.breakoutNum??'').replace(/"/g,'&quot;')}" data-time="${s.startTime}" ${clk}${cardCSS}border-radius:${br};padding:${cPad};${features.accentBorder?`border-left:3px solid ${tc};`:''}display:flex;flex-direction:column;height:100%;min-width:0;overflow:hidden;">
         <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">
           <div style="flex:1;min-width:0">
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px">
@@ -571,7 +573,7 @@ function genAgendaHTML(sessions,speakers,event,colors,layout,features,sTypes,tag
             </div>
             <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:4px">
               ${sTags.map(t=>`<span style="font-size:11px;font-weight:600;padding:2px 6px;border-radius:10px;background:${t.color}22;color:color-mix(in srgb, ${t.color} 40%, ${c.text})">${t.label}</span>`).join('')}
-              ${s.breakoutNum>0?`<span style="font-size:11px;font-weight:600;padding:2px 6px;border-radius:10px;background:${c.accent}15;color:${c.accent}">Breakout ${s.breakoutNum}</span>`:''}
+              ${hasBreakout(s.breakoutNum)?`<span style="font-size:11px;font-weight:600;padding:2px 6px;border-radius:10px;background:${c.accent}15;color:${c.accent}">Breakout ${s.breakoutNum}</span>`:''}
             </div>
           </div>
           <div style="text-align:right;flex-shrink:0;white-space:nowrap">
@@ -588,7 +590,7 @@ function genAgendaHTML(sessions,speakers,event,colors,layout,features,sTypes,tag
     }
 
     // Linear / single-row card: horizontal layout
-    return `<div class="agenda-card" data-title="${s.title.toLowerCase()}" data-tags="${sTags.map(t=>t.label.toLowerCase()).join(',')}" data-type="${s.type}" data-breakout="${s.breakoutNum}" data-time="${s.startTime}" ${clk}${cardCSS}border-radius:${br};padding:${cPad};margin-bottom:${cGap};${features.accentBorder?`border-left:3px solid ${tc};`:''}">
+    return `<div class="agenda-card" data-title="${s.title.toLowerCase()}" data-tags="${sTags.map(t=>t.label.toLowerCase()).join(',')}" data-type="${s.type}" data-breakout="${String(s.breakoutNum??'').replace(/"/g,'&quot;')}" data-time="${s.startTime}" ${clk}${cardCSS}border-radius:${br};padding:${cPad};margin-bottom:${cGap};${features.accentBorder?`border-left:3px solid ${tc};`:''}">
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:${secGap}">
         <div style="flex:1;min-width:0">
           <div style="font-family:${c.fontDisplay};font-size:${fsT};font-weight:600;color:${c.text};line-height:1.3">${s.title}</div>
@@ -596,7 +598,7 @@ function genAgendaHTML(sessions,speakers,event,colors,layout,features,sTypes,tag
             ${features.showType?`<span style="font-size:${fs2};font-weight:700;padding:2px 8px;border-radius:12px;background:${tc}22;color:color-mix(in srgb, ${tc} 40%, ${c.text})">${td?.label||s.type}</span>`:''}
             ${features.showTrack&&s.track?`<span style="font-size:${fs2};color:${c.textDim}">${s.track}</span>`:''}
             ${sTags.map(t=>`<span style="font-size:11px;font-weight:600;padding:2px 6px;border-radius:10px;background:${t.color}22;color:color-mix(in srgb, ${t.color} 40%, ${c.text})">${t.label}</span>`).join('')}
-            ${s.breakoutNum>0?`<span style="font-size:11px;font-weight:600;padding:2px 6px;border-radius:10px;background:${c.accent}15;color:${c.accent}">Breakout ${s.breakoutNum}</span>`:''}
+            ${hasBreakout(s.breakoutNum)?`<span style="font-size:11px;font-weight:600;padding:2px 6px;border-radius:10px;background:${c.accent}15;color:${c.accent}">Breakout ${s.breakoutNum}</span>`:''}
           </div>
           ${collapsed}
           ${!pop&&features.enableSignups?signupBtn:''}
@@ -623,7 +625,7 @@ function genAgendaHTML(sessions,speakers,event,colors,layout,features,sTypes,tag
     const slots=[...new Set(sorted.map(s=>s.date+'|'+s.startTime))].sort();
     bodyHTML=slots.map(slot=>{const[date,time]=slot.split('|');const ss=sorted.filter(s=>s.date===date&&s.startTime===time);
       const dl=new Date(date+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
-      const maxC=parseInt(layout.maxColumns)||3;const cols=Math.min(ss.length,maxC);const hasBO=ss.some(x=>(x.breakoutNum||0)>0);
+      const maxC=parseInt(layout.maxColumns)||3;const cols=Math.min(ss.length,maxC);const hasBO=ss.some(x=>hasBreakout(x.breakoutNum));
       return `<div class="time-slot" style="margin-bottom:${hGap}"><div style="font-size:${fs2};font-weight:700;color:${c.textDim};margin-bottom:8px">${dl} · ${time}${hasBO?' — Breakout':''}</div><div style="display:grid;grid-template-columns:repeat(${cols},1fr);gap:${gridGap};align-items:stretch">${ss.map(s=>sessionCard(s,ss.length>1)).join('')}</div></div>`;
     }).join('');
   } else {
@@ -633,7 +635,7 @@ function genAgendaHTML(sessions,speakers,event,colors,layout,features,sTypes,tag
 
   const fUrl="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700&family=Syne:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Source+Sans+3:wght@300;400;500;600;700&family=Bebas+Neue&family=JetBrains+Mono:wght@400;500;600&family=Nunito:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Crimson+Pro:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700;800&display=swap";
 
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link href="${fUrl}" rel="stylesheet">
 <style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:${c.fontBody};background:${c.transparentBg?'transparent':c.bg};color:${c.text};-webkit-font-smoothing:antialiased;padding:${layout.padding};max-width:${layout.maxWidth};margin:0 auto}
 .agenda-card{transition:transform .15s,opacity .15s}.agenda-card:hover{transform:translateY(-1px)}
@@ -648,7 +650,7 @@ var currentTagFilter='';
 function filterAgenda(){var q=(document.getElementById('agenda-search')?.value||'').toLowerCase();document.querySelectorAll('.agenda-card').forEach(function(el){var matchSearch=!q||(el.getAttribute('data-title')||'').includes(q)||(el.getAttribute('data-tags')||'').includes(q);var matchTag=!currentTagFilter||(el.getAttribute('data-tags')||'').includes(currentTagFilter);el.style.display=(matchSearch&&matchTag)?'':'none'});updateSlotVisibility()}
 function filterByTag(tag){currentTagFilter=tag;document.querySelectorAll('.tag-btn').forEach(function(b){b.style.boxShadow=b.getAttribute('data-tag')===tag||(!tag&&!b.getAttribute('data-tag'))?'inset 0 0 0 1.5px currentColor':'none'});filterAgenda()}
 function updateSlotVisibility(){document.querySelectorAll('.time-slot').forEach(function(slot){var cards=slot.querySelectorAll('.agenda-card');var anyVisible=false;cards.forEach(function(c){if(c.style.display!=='none')anyVisible=true});slot.style.display=anyVisible?'':'none'})}
-function sortAgenda(by){var c=document.getElementById('agenda-body');if(!c)return;var cards=[].slice.call(c.querySelectorAll('.agenda-card'));cards.sort(function(a,b){if(by==='title')return(a.getAttribute('data-title')||'').localeCompare(b.getAttribute('data-title')||'');if(by==='type')return(a.getAttribute('data-type')||'').localeCompare(b.getAttribute('data-type')||'');if(by==='breakout')return(parseInt(a.getAttribute('data-breakout'))||0)-(parseInt(b.getAttribute('data-breakout'))||0);return(a.getAttribute('data-time')||'').localeCompare(b.getAttribute('data-time')||'')});cards.forEach(function(x){c.appendChild(x)});document.querySelectorAll('.sort-btn').forEach(function(b){var on=b.getAttribute('data-sort')===by;b.setAttribute('aria-pressed',on);b.style.background=on?'${c.text}':'${c.surface}';b.style.borderColor=on?'${c.text}':'${c.border}';b.style.color=on?'${c.bg}':'${c.textDim}'})}
+function sortAgenda(by){var c=document.getElementById('agenda-body');if(!c)return;var cards=[].slice.call(c.querySelectorAll('.agenda-card'));cards.sort(function(a,b){if(by==='title')return(a.getAttribute('data-title')||'').localeCompare(b.getAttribute('data-title')||'');if(by==='type')return(a.getAttribute('data-type')||'').localeCompare(b.getAttribute('data-type')||'');if(by==='breakout')return(a.getAttribute('data-breakout')||'').localeCompare(b.getAttribute('data-breakout')||'',undefined,{numeric:true});return(a.getAttribute('data-time')||'').localeCompare(b.getAttribute('data-time')||'')});cards.forEach(function(x){c.appendChild(x)});document.querySelectorAll('.sort-btn').forEach(function(b){var on=b.getAttribute('data-sort')===by;b.setAttribute('aria-pressed',on);b.style.background=on?'${c.text}':'${c.surface}';b.style.borderColor=on?'${c.text}':'${c.border}';b.style.color=on?'${c.bg}':'${c.textDim}'})}
 function showSpeakerModal(id){
   if(typeof event!=='undefined')event.stopPropagation();
   var sp=speakerData.find(function(s){return s.id===id});if(!sp)return;

@@ -37,6 +37,7 @@ once the new schema is in place.
    then `db/04-save-event.sql` → Run,
    then `db/05-demo-reset.sql` → Run (loads the full demo and schedules a nightly reset;
    it replaces what 02 loaded, so 02 is only needed if you skip 05).
+   Then `db/06-breakout-labels.sql` → Run (breakouts become free-text labels).
    The first script deletes every existing Eventide row. The RLS warning the editor shows
    for the first script is a false alarm: RLS is enabled further down the script.
 5. **Deploy** the matching app code (merge to `main`).
