@@ -159,6 +159,9 @@ const COLOR_PRESETS = {
 
 
 const I={
+  file:<svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>,
+  calendar:<svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>,
+  pin:<svg width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M12 17v5M9 3h6l-1 6 3 3v2H7v-2l3-3z"/></svg>,
   dashboard:<svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>,
   layers:<svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5M2 12l10 5 10-5"/></svg>,
   mic:<svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3zM19 10v2a7 7 0 01-14 0v-2M12 19v4m-4 0h8"/></svg>,
@@ -214,14 +217,17 @@ body{font-family:var(--font);font-size:14px;line-height:1.5;background:var(--bg)
 .login-err{background:var(--err-bg);border:1px solid var(--err-bd);border-radius:var(--rs);padding:10px 12px;font-size:13px;color:var(--err-fg);margin-bottom:16px}
 .login-alt{text-align:center;margin-top:16px;font-size:13px;color:var(--t2)}
 .login-alt button{background:none;border:none;font:inherit;color:var(--t1);font-weight:500;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
-.demo-h{font-size:14px;font-weight:600}
+.demo-h{font-size:16px;font-weight:600;letter-spacing:-.01em}
 .demo-note{font-size:13px;color:var(--t2)}
 .demo-list{display:flex;flex-direction:column;border:1px solid var(--b1);border-radius:var(--r);background:var(--s1);overflow:hidden}
-.demo-row{display:flex;align-items:center;gap:12px;padding:12px 14px;border:none;border-bottom:1px solid var(--b1);background:none;font:inherit;text-align:left;cursor:pointer;color:var(--t1);width:100%}
-.demo-row:last-child{border-bottom:none}.demo-row:hover{background:var(--s2)}
-.demo-row .dr-role{font-weight:500;font-size:13px;min-width:64px}
-.demo-row .dr-cred{flex:1;min-width:0;font-family:var(--mono);font-size:12px;color:var(--t2);overflow-wrap:anywhere;display:flex;flex-wrap:wrap;column-gap:6px}
-.demo-row .dr-go{font-size:12px;color:var(--t2)}
+.demo-row{display:flex;align-items:center;gap:12px;padding:14px 16px;border:none;border-bottom:1px solid var(--b1);background:none;font:inherit;text-align:left;cursor:pointer;color:var(--t1);width:100%;transition:background .15s}
+.demo-row:last-child{border-bottom:none}.demo-row:hover:not(:disabled){background:var(--s2)}.demo-row:disabled{cursor:progress;opacity:.7}
+.demo-row .dr-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.demo-row .dr-role{font-weight:600;font-size:14px}
+.demo-row .dr-desc{font-size:13px;color:var(--t2);line-height:1.4}
+.demo-row .dr-go{font-size:13px;font-weight:500;color:var(--t2);white-space:nowrap}
+.demo-row:hover .dr-go{color:var(--t1)}
+.dr-arrow{display:inline-block;transition:transform .15s}.demo-row:hover .dr-arrow{transform:translateX(2px)}
 .app{display:flex;height:100vh;overflow:hidden}
 .sb{width:240px;min-width:240px;background:var(--side);border-right:1px solid var(--b1);display:flex;flex-direction:column;padding:16px 0;overflow-y:auto;flex-shrink:0;transition:transform .2s ease}.sb::-webkit-scrollbar{width:0}
 .sb-brand{padding:0 20px 16px;font-size:16px;font-weight:600;letter-spacing:-.02em;display:flex;align-items:center;gap:8px}
@@ -288,6 +294,7 @@ body{font-family:var(--font);font-size:14px;line-height:1.5;background:var(--bg)
 .af{border:1px solid var(--b1);border-radius:var(--rl);overflow:hidden;overflow-x:auto;background:var(--s2);height:calc(100vh - 160px)}.af iframe{border:none;width:100%;min-width:300px;height:100%}
 .save-toast{position:fixed;bottom:20px;right:20px;background:var(--acc);color:var(--acc-fg);padding:10px 16px;border-radius:var(--r);font-size:13px;font-weight:500;z-index:200;animation:slideUp .2s;box-shadow:0 8px 24px var(--shadow);display:flex;align-items:center;gap:8px}
 .save-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 14px;margin-bottom:16px;border:1px solid var(--err-bd);background:var(--err-bg);color:var(--err-fg);border-radius:var(--r);font-size:13px}
+.empty-ico{width:40px;height:40px;border-radius:10px;background:var(--s2);color:var(--t2);display:flex;align-items:center;justify-content:center;margin:0 auto 12px}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .role-badge{font-size:12px;font-weight:500;color:var(--t2);text-transform:capitalize}
 .mobile-header{display:none;align-items:center;justify-content:space-between;padding:10px 16px;background:var(--s1);border-bottom:1px solid var(--b1);position:sticky;top:0;z-index:50}
@@ -369,13 +376,22 @@ function LoginScreen({onSignIn, onRegister}) {
     if(regPw.length<6){setErr('Password must be at least 6 characters');return;}
     setBusy(true);setErr('');const e=await onRegister({name:regName,email:regEmail,phone:regPhone,password:regPw});setBusy(false);if(e)setErr(e);
   };
-  const demos=[['Admin','admin@eventide.io','admin123'],['Editor','editor@eventide.io','editor123'],['Speaker','amara@quantumai.io','speaker123'],['Attendee','attendee@eventide.io','attendee123']];
-  const fillDemo=(e,p)=>{setMode('login');setEmail(e);setPw(p);setErr('')};
+  // One-click demo sign-ins. These are shared demo accounts in Supabase Auth;
+  // the demo account's data is restored every night.
+  const demos=[
+    ['Organizer','admin@eventide.io','admin123','Run the event: sessions, speakers, attendees and the public agenda.'],
+    ['Editor','editor@eventide.io','editor123','Edit content without access to team settings.'],
+    ['Speaker','amara@quantumai.io','speaker123','Dr. Amara Chen: manage her sessions and profile.'],
+    ['Attendee','attendee@eventide.io','attendee123','Browse the agenda and build a personal schedule.'],
+  ];
+  const [quick,setQuick]=useState('');
+  const enterDemo=async(r,e,p)=>{setQuick(r);setErr('');const x=await onSignIn(e,p);setQuick('');if(x)setErr(x);};
   const brand=<div className="login-brand"><span className="login-mark" aria-hidden="true">E</span>Eventide</div>;
   const side=<aside className="login-side" aria-labelledby="demo-h">
-    <div><div className="demo-h" id="demo-h">Demo Accounts:</div><div className="demo-note">Choose a role to fill in its sign-in details.</div></div>
-    <div className="demo-list">{demos.map(([r,e,p])=><button key={r} type="button" className="demo-row" onClick={()=>fillDemo(e,p)}>
-      <span className="dr-role">{r}</span><span className="dr-cred"><span>{e}</span><span>/ {p}</span></span><span className="dr-go" aria-hidden="true">Use</span>
+    <div><h2 className="demo-h" id="demo-h">Explore the demo</h2><div className="demo-note">Pick a role to sign in to TechForward Summit 2026. Demo data resets every night.</div></div>
+    <div className="demo-list">{demos.map(([r,e,p,d])=><button key={r} type="button" className="demo-row" disabled={!!quick} onClick={()=>enterDemo(r,e,p)}>
+      <span className="dr-text"><span className="dr-role">{r}</span><span className="dr-desc">{d}</span></span>
+      <span className="dr-go" aria-hidden="true">{quick===r?'Signing in…':<>Enter <span className="dr-arrow">→</span></>}</span>
     </button>)}</div>
   </aside>;
   if(mode==='register') return <div className="login-wrap"><div className="login-shell"><form className="login-card" onSubmit={e=>{e.preventDefault();doRegister()}} noValidate>
@@ -466,7 +482,7 @@ function SessionForm({session,speakers,sTypes,tags,tracks,onSave,onClose,documen
     {session&&documents&&<div style={{marginTop:8,paddingTop:12,borderTop:'1px solid var(--b1)'}}>
       <label className="fl">Session Documents</label>
       {documents.filter(d=>d.sessionId===session?.id).map(d=><div key={d.id} style={{display:'flex',alignItems:'center',gap:8,padding:'6px 0',fontSize:12}}>
-        <span style={{fontSize:16}}>{{pdf:'📄',doc:'📝',xls:'📊',ppt:'📊',img:'🖼️'}[d.type]||'📎'}</span>
+        <span style={{display:'flex',color:'var(--t2)'}}>{d.type==='link'?I.link:I.file}</span>
         <span style={{flex:1,color:'var(--t2)'}}>{d.name}</span>
         <button className="btn btn-g btn-sm danger" aria-label="Delete" onClick={()=>{setDocuments(p=>p.filter(x=>x.id!==d.id));doSave()}}>{I.trash}</button>
       </div>)}
@@ -1064,7 +1080,7 @@ function AttendeeSchedulePage({sessions,speakers,sTypes,tags,event,curUser,atten
   const mySignups=myAtt?.signups||[];
   const mySessions=sessions.filter(s=>mySignups.includes(s.id)).sort((a,b)=>a.date===b.date?a.startTime.localeCompare(b.startTime):a.date.localeCompare(b.date));
   return <div><div className="ph"><div><div className="pt">My Schedule</div><div className="ps">{event.name||'Event'}{event.date?' · '+new Date(event.date+'T12:00:00').toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}):''}</div></div></div>
-    {mySessions.length===0?<div style={{textAlign:'center',padding:'60px 20px',color:'var(--t3)'}}><div style={{fontSize:36,opacity:.3,marginBottom:8}}>📅</div><div style={{fontSize:14,fontWeight:600,color:'var(--t2)',marginBottom:4}}>No sessions registered yet</div><div style={{fontSize:12}}>Browse sessions and sign up to build your personal schedule.</div></div>:
+    {mySessions.length===0?<div style={{textAlign:'center',padding:'60px 20px',color:'var(--t3)'}}><div className="empty-ico">{I.calendar}</div><div style={{fontSize:14,fontWeight:600,color:'var(--t2)',marginBottom:4}}>No sessions registered yet</div><div style={{fontSize:12}}>Browse sessions and sign up to build your personal schedule.</div></div>:
     <div className="lc">{mySessions.map(s=>{const spks=s.speakers.map(id=>speakers.find(x=>x.id===id)).filter(Boolean);const tc=(sTypes||[]).find(x=>x.value===s.type)?.color||'var(--acc)';
       return <div key={s.id} className="li" style={{padding:'12px 18px',display:'flex',alignItems:'center',gap:12}}>
         <div style={{width:3,height:32,borderRadius:2,background:tc,flexShrink:0}}/>
@@ -1095,7 +1111,7 @@ function AttendeeBrowsePage({sessions,speakers,sTypes,tags,curUser,attendees,set
       return <div key={s.id} className="card" style={{marginBottom:8,padding:0,overflow:'hidden',display:'flex'}}><div style={{width:4,background:tc,flexShrink:0}}/><div style={{padding:'12px 16px',flex:1,display:'flex',alignItems:'center',gap:12,flexWrap:'wrap'}}>
         <div style={{minWidth:60,flexShrink:0}}><div style={{fontSize:13,fontWeight:600}}>{fmt12(s.startTime)}</div><div style={{fontSize:12,color:'var(--t3)'}}>{fmt12(s.endTime)}</div></div>
         <div style={{flex:1,minWidth:160}}><div style={{display:'flex',alignItems:'center',gap:5,flexWrap:'wrap',marginBottom:2}}><STag type={s.type} types={sTypes}/>{s.track&&<span style={{fontSize:12,color:'var(--t3)',fontWeight:600}}>{s.track}</span>}{s.room&&<span style={{fontSize:12,color:'var(--t3)'}}>· {s.room}</span>}</div><div style={{fontSize:13,fontWeight:600}}>{s.title}</div>{s.description&&<div style={{fontSize:11,color:'var(--t2)',marginTop:2}}>{s.description}</div>}{spks.length>0&&<div style={{display:'flex',gap:5,marginTop:4,flexWrap:'wrap'}}>{spks.map(sp=><div key={sp.id} style={{display:'flex',alignItems:'center',gap:4}}><Initials name={sp.name} color={sp.color} photo={sp.photo} size={20}/><span style={{fontSize:12}}>{sp.name}</span></div>)}</div>}</div>
-        {(()=>{const regCount=attendees.filter(a=>(a.signups||[]).includes(s.id)).length;const isFull=s.capacity>0&&regCount>=s.capacity;return <div style={{display:'flex',flexDirection:'column',alignItems:'flex-end',gap:3,flexShrink:0}}>{s.capacity>0&&<span style={{fontSize:12,color:isFull?'var(--err)':'var(--t3)'}}>{regCount}/{s.capacity}</span>}<button className={`btn btn-sm ${isSignedUp?'btn-s':isFull?'btn-s':'btn-p'}`} onClick={()=>isSignedUp?unsignup(s.id):(!isFull&&signup(s.id))} disabled={!isSignedUp&&isFull}>{isSignedUp?'✓ Registered':isFull?'Full':'Sign Up'}</button></div>})()}
+        {(()=>{const regCount=attendees.filter(a=>(a.signups||[]).includes(s.id)).length;const isFull=s.capacity>0&&regCount>=s.capacity;return <div style={{display:'flex',flexDirection:'column',alignItems:'flex-end',gap:3,flexShrink:0}}>{s.capacity>0&&<span style={{fontSize:12,color:isFull?'var(--err)':'var(--t3)'}}>{regCount}/{s.capacity}</span>}<button className={`btn btn-sm ${isSignedUp?'btn-s':isFull?'btn-s':'btn-p'}`} onClick={()=>isSignedUp?unsignup(s.id):(!isFull&&signup(s.id))} disabled={!isSignedUp&&isFull}>{isSignedUp?<>{I.check} Registered</>:isFull?'Full':'Sign Up'}</button></div>})()}
       </div></div>})}
     {sorted.length===0&&<div style={{textAlign:'center',padding:60,color:'var(--t3)'}}>No sessions match your search</div>}
   </div>;
@@ -1119,7 +1135,7 @@ function AttendeeProfilePage({curUser,acct,setAcct,setCurUser,doSave}){
       <div className="fg"><label className="fl">Email</label><input className="fi" type="email" value={f.email} readOnly aria-describedby="email-note"/><div id="email-note" style={{fontSize:12,color:'var(--t3)',marginTop:4}}>Your email is how you sign in. Ask an admin to change it.</div></div>
       <div className="fg"><label className="fl">Phone</label><input className="fi" type="tel" value={f.phone} onChange={e=>set('phone',e.target.value)} placeholder="+1 (555) 000-0000"/></div>
       <div style={{display:'flex',gap:8}}>
-        <button className="btn btn-p" onClick={save}>{saved?'✓ Saved':'Update Profile'}</button>
+        <button className="btn btn-p" onClick={save}>{saved?<>{I.check} Saved</>:'Update Profile'}</button>
         <button className="btn btn-s" onClick={()=>{setShowPwModal(true);setPwErr('')}}>Reset Password</button>
       </div>
     </div>
@@ -1153,7 +1169,7 @@ function IntegrationsPage(){
   return <div><div className="ph"><div><div className="pt">Integrations</div><div className="ps">Connect Eventide with your existing tools and workflows</div></div></div>
     <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(340px,1fr))',gap:14}}>
       {integrations.map(ig=><div key={ig.name} style={{background:'var(--s1)',border:`1px solid ${isConnected(ig.name)?'var(--b2)':'var(--b1)'}`,borderRadius:'var(--rl)',padding:20,display:'flex',gap:14,alignItems:'flex-start',transition:'all .15s'}}>
-        <div style={{width:44,height:44,borderRadius:10,background:ig.color,display:'flex',alignItems:'center',justifyContent:'center',fontSize:ig.icon.length<=2?16:20,fontWeight:600,color:'#fff',flexShrink:0}}>{ig.icon}</div>
+        <div style={{width:44,height:44,borderRadius:10,background:ig.color,display:'flex',alignItems:'center',justifyContent:'center',fontSize:17,fontWeight:600,color:'#fff',flexShrink:0}} aria-hidden="true">{ig.name.slice(0,1)}</div>
         <div style={{flex:1,minWidth:0}}>
           <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:4}}>
             <span style={{fontSize:14,fontWeight:600}}>{ig.name}</span>
@@ -1166,7 +1182,7 @@ function IntegrationsPage(){
     </div>
     <div className="card" style={{marginTop:20,background:'var(--acc-soft)',borderColor:'var(--acc-soft)'}}>
       <div style={{display:'flex',gap:14,alignItems:'flex-start'}}>
-        <div style={{fontSize:24}}>💡</div>
+        <div style={{display:'flex',color:'var(--t2)'}}>{I.settings}</div>
         <div><div style={{fontSize:13,fontWeight:600,marginBottom:4}}>Integration data sync</div>
         <div style={{fontSize:12,color:'var(--t2)',lineHeight:1.6}}>When attendees register via the public agenda, their data automatically syncs with all connected integrations. All data is encrypted at rest and in transit using AES-256. Contact us for enterprise SSO and advanced security.</div></div>
       </div>
@@ -1245,16 +1261,16 @@ function AnnouncementsPage({announcements,setAnnouncements,doSave,curUser,isAdmi
   const fmtD=d=>{try{const dt=new Date(d),now=new Date(),diff=now-dt;if(diff<3600000)return Math.max(1,Math.floor(diff/60000))+'m ago';if(diff<86400000)return Math.floor(diff/3600000)+'h ago';return dt.toLocaleDateString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}catch(e){return''}};
   const sorted=[...announcements.filter(a=>a.pinned),...announcements.filter(a=>!a.pinned)];
   return <div><div className="ph"><div><div className="pt">Activity Feed</div><div className="ps">{announcements.length} update{announcements.length!==1?'s':''}</div></div>{isAdmin&&<button className="btn btn-p" onClick={()=>{setEditId(null);setTitle('');setBody('');setModal(true)}}>{I.plus} Post Update</button>}</div>
-    {sorted.length===0&&<div style={{textAlign:'center',padding:60,color:'var(--t3)'}}><div style={{fontSize:36,opacity:.3,marginBottom:8}}>📢</div><div style={{fontSize:14}}>No announcements yet</div></div>}
+    {sorted.length===0&&<div style={{textAlign:'center',padding:60,color:'var(--t3)'}}><div className="empty-ico">{I.megaphone}</div><div style={{fontSize:14}}>No announcements yet</div></div>}
     {sorted.map(a=><div key={a.id} className="card" style={{marginBottom:10,borderLeft:a.pinned?'3px solid var(--acc)':'3px solid transparent'}}>
       <div style={{display:'flex',alignItems:'flex-start',gap:12}}>
-        <div style={{width:36,height:36,borderRadius:10,background:a.pinned?'var(--acc-soft)':'var(--s2)',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0,fontSize:14}}>{a.pinned?'📌':'📢'}</div>
+        <div style={{width:36,height:36,borderRadius:10,background:a.pinned?'var(--acc-soft)':'var(--s2)',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0,color:'var(--t2)'}}>{a.pinned?I.pin:I.megaphone}</div>
         <div style={{flex:1,minWidth:0}}>
           <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:4}}><span style={{fontFamily:'var(--fontD)',fontSize:15,fontWeight:600}}>{a.title}</span>{a.pinned&&<span className="tag" style={{background:'var(--acc-soft)',color:'var(--acc)',fontSize:12}}>Pinned</span>}</div>
           {a.body&&<div style={{fontSize:13,color:'var(--t2)',lineHeight:1.6,whiteSpace:'pre-wrap'}}>{a.body}</div>}
           <div style={{display:'flex',alignItems:'center',gap:8,marginTop:8,fontSize:11,color:'var(--t3)'}}><span>{a.author}</span><span>·</span><span>{fmtD(a.createdAt)}</span></div>
         </div>
-        {isAdmin&&<div style={{display:'flex',gap:3,flexShrink:0}}><button className="btn btn-g btn-sm" onClick={()=>edit(a)}>{I.edit}</button><button className="btn btn-g btn-sm" onClick={()=>pin(a.id)}>{a.pinned?'📌':'📍'}</button><button className="btn btn-g btn-sm danger" aria-label="Delete" onClick={()=>del(a.id)}>{I.trash}</button></div>}
+        {isAdmin&&<div style={{display:'flex',gap:3,flexShrink:0}}><button className="btn btn-g btn-sm" onClick={()=>edit(a)}>{I.edit}</button><button className="btn btn-g btn-sm" aria-pressed={!!a.pinned} aria-label={a.pinned?'Unpin':'Pin to top'} title={a.pinned?'Unpin':'Pin to top'} style={a.pinned?{color:'var(--t1)'}:undefined} onClick={()=>pin(a.id)}>{I.pin}</button><button className="btn btn-g btn-sm danger" aria-label="Delete" onClick={()=>del(a.id)}>{I.trash}</button></div>}
       </div>
     </div>)}
     {modal&&<Modal title={editId?'Edit Announcement':'Post Announcement'} onClose={()=>{setModal(null);setEditId(null);setTitle('');setBody('')}}>
@@ -1274,13 +1290,13 @@ function DocumentsPage({documents,setDocuments,sessions,doSave,curUser,isAdmin})
   const save=()=>{if(!name)return;const d={id:'doc-'+uid(),name,url:fileData?.data||url||'#',type,size:fileData?.size||0,uploadedBy:curUser.name,createdAt:new Date().toISOString(),sessionId:null,fileName:fileData?.name,mime:fileData?.mime};setDocuments(p=>[...p,d]);setName('');setUrl('');setType('pdf');setFileData(null);setModal(null);doSave()};
   const del=id=>{setDocuments(p=>p.filter(x=>x.id!==id));doSave()};
   const download=d=>{const a=document.createElement('a');a.href=d.url;a.download=d.fileName||d.name;if(d.url.startsWith('data:'))a.click();else{a.target='_blank';a.rel='noopener';a.click()}};
-  const ico=t=>({pdf:'📄',doc:'📝',xls:'📊',ppt:'📊',img:'🖼️',zip:'📦',link:'🔗'}[t]||'📎');
+  const ico=t=>t==='link'?I.link:I.file;
   const fmtSz=s=>{if(!s)return'';if(s<1048576)return Math.round(s/1024)+'KB';return(s/1048576).toFixed(1)+'MB'};
   const canPrev=d=>d.url&&d.url!=='#'&&(d.type==='img'||d.mime?.startsWith('image')||d.type==='pdf');
   return <div><div className="ph"><div><div className="pt">Documents</div><div className="ps">{documents.length} file{documents.length!==1?'s':''}</div></div>
     {isAdmin&&<button className="btn btn-p" onClick={()=>setModal(true)}>{I.plus} Add Document</button>}</div>
     {documents.length>0&&<div className="lc">{documents.map(d=><div key={d.id} className="li pc">
-      <div style={{width:40,height:40,borderRadius:10,background:'var(--s2)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:20,flexShrink:0}}>{ico(d.type)}</div>
+      <div style={{width:40,height:40,borderRadius:10,background:'var(--s2)',display:'flex',alignItems:'center',justifyContent:'center',color:'var(--t2)',flexShrink:0}}>{ico(d.type)}</div>
       <div className="pi"><div className="pn">{d.name}</div><div className="pd">{d.type.toUpperCase()}{d.size?' · '+fmtSz(d.size):''} · {d.uploadedBy}</div></div>
       <div style={{display:'flex',gap:4}}>
         {canPrev(d)&&<button className="btn btn-s btn-sm" onClick={()=>setPreview(d)}>{I.eye} View</button>}
@@ -1288,11 +1304,11 @@ function DocumentsPage({documents,setDocuments,sessions,doSave,curUser,isAdmin})
         {isAdmin&&<button className="btn btn-g btn-sm danger" aria-label="Delete" onClick={()=>del(d.id)}>{I.trash}</button>}
       </div>
     </div>)}</div>}
-    {documents.length===0&&<div className="card" style={{textAlign:'center',padding:'50px 20px'}}><div style={{fontSize:40,opacity:.3,marginBottom:12}}>📁</div><div style={{fontSize:14,color:'var(--t2)',marginBottom:4}}>No documents uploaded yet</div><div style={{fontSize:12,color:'var(--t3)'}}>Upload event maps, handouts, guides, and more.</div></div>}
+    {documents.length===0&&<div className="card" style={{textAlign:'center',padding:'50px 20px'}}><div className="empty-ico">{I.folder}</div><div style={{fontSize:14,color:'var(--t2)',marginBottom:4}}>No documents uploaded yet</div><div style={{fontSize:12,color:'var(--t3)'}}>Upload event maps, handouts, guides, and more.</div></div>}
     {modal&&<Modal title="Upload Document" onClose={()=>{setModal(null);setFileData(null);setName('');setUrl('')}}>
       <div onClick={()=>fileRef.current?.click()} style={{border:'2px dashed var(--b2)',borderRadius:'var(--rl)',padding:'28px 20px',textAlign:'center',cursor:'pointer',background:'var(--s2)',marginBottom:16,transition:'all .15s'}}>
         <input ref={fileRef} type="file" style={{display:'none'}} onChange={handleFile}/>
-        {fileData?<div><div style={{fontSize:24,marginBottom:6}}>✅</div><div style={{fontSize:13,fontWeight:600,color:'var(--t1)'}}>{fileData.name}</div><div style={{fontSize:11,color:'var(--t3)',marginTop:2}}>{fmtSz(fileData.size)} — click to change</div></div>:<div><div style={{fontSize:24,marginBottom:6,opacity:.4}}>📁</div><div style={{fontSize:13,color:'var(--t2)'}}>Click to upload a file</div><div style={{fontSize:12,color:'var(--t3)',marginTop:4}}>PDF, images, documents, spreadsheets</div></div>}
+        {fileData?<div><div className="empty-ico" style={{marginBottom:6,color:'var(--ok)'}}>{I.check}</div><div style={{fontSize:13,fontWeight:600,color:'var(--t1)'}}>{fileData.name}</div><div style={{fontSize:11,color:'var(--t3)',marginTop:2}}>{fmtSz(fileData.size)} — click to change</div></div>:<div><div className="empty-ico" style={{marginBottom:6}}>{I.upload}</div><div style={{fontSize:13,color:'var(--t2)'}}>Click to upload a file</div><div style={{fontSize:12,color:'var(--t3)',marginTop:4}}>PDF, images, documents, spreadsheets</div></div>}
       </div>
       {!fileData&&<><div style={{textAlign:'center',fontSize:12,color:'var(--t3)',margin:'0 0 12px'}}>or link external URL</div><div className="fg"><input className="fi" value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://drive.google.com/..."/></div></>}
       <div className="frow"><div className="fg"><label className="fl">Name *</label><input className="fi" value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Venue Map"/></div><div className="fg"><label className="fl">Type</label><select className="fsel" value={type} onChange={e=>setType(e.target.value)}><option value="pdf">PDF</option><option value="doc">Document</option><option value="xls">Spreadsheet</option><option value="ppt">Presentation</option><option value="img">Image</option><option value="link">Link</option><option value="zip">Archive</option></select></div></div>
@@ -1504,7 +1520,7 @@ export default function App(){
             <div style={{width:6,height:6,borderRadius:3,background:curEventId===ev.id?'var(--acc)':'var(--t3)',flexShrink:0}}/>
             <div onClick={()=>{switchEvent(ev.id);setEvSwitcherOpen(false)}} style={{flex:1,minWidth:0,cursor:'pointer',padding:'3px 4px'}}><div style={{fontSize:13,fontWeight:curEventId===ev.id?600:400,color:curEventId===ev.id?'var(--t1)':'var(--t2)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{ev.name}</div></div>
             {curEventId===ev.id&&<span style={{color:'var(--t1)',display:'flex'}}>{I.check}</span>}
-            {eventsList.length>1&&<button onClick={async(e)=>{e.stopPropagation();if(!confirm('Delete event "'+ev.name+'"? This cannot be undone.'))return;if(sb)await sb.from('events').delete().eq('id',ev.id);const newList=eventsList.filter(x=>x.id!==ev.id);setEventsList(newList);if(curEventId===ev.id&&newList.length){switchEvent(newList[0].id)}}} style={{background:'none',border:'none',cursor:'pointer',padding:'2px 4px',color:'var(--t3)',fontSize:12,lineHeight:1}} title="Delete event">✕</button>}
+            {eventsList.length>1&&<button onClick={async(e)=>{e.stopPropagation();if(!confirm('Delete event "'+ev.name+'"? This cannot be undone.'))return;if(sb)await sb.from('events').delete().eq('id',ev.id);const newList=eventsList.filter(x=>x.id!==ev.id);setEventsList(newList);if(curEventId===ev.id&&newList.length){switchEvent(newList[0].id)}}} style={{background:'none',border:'none',cursor:'pointer',padding:'2px 4px',color:'var(--t3)',fontSize:12,lineHeight:1}} title="Delete event" aria-label={'Delete event '+ev.name}>{I.x}</button>}
           </div>)}
           <div style={{borderTop:'1px solid var(--b1)',marginTop:4,paddingTop:6}}>
             <input value={newEvName} onChange={e=>setNewEvName(e.target.value)} placeholder="New event name..." style={{width:'100%',background:'var(--s2)',border:'1px solid var(--b1)',borderRadius:'var(--rs)',padding:'6px 10px',color:'var(--t1)',fontSize:13,outline:'none',marginBottom:4,fontFamily:'var(--font)'}}/>
