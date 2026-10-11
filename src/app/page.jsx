@@ -25,7 +25,8 @@ const SUPABASE_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
 const sb = (SUPABASE_URL && SUPABASE_KEY) ? createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 
 // ═══ SUPABASE DATA LAYER ═══
-// Accounts: [{id, name, users:[{id,email,password,name,role,phone}]}]
+// Accounts: [{id, name, users:[{id,email,name,role,phone,speakerId}]}]
+// Passwords live in Supabase Auth only; a user's profile is matched by email.
 const saveAccounts = async (accountsList) => {
   if (!sb) return;
   try {
@@ -39,7 +40,7 @@ const saveAccounts = async (accountsList) => {
       // Sync users for this account
       for (const u of (acct.users || [])) {
         const { data: eu } = await sb.from('users').select('id').eq('id', u.id).single();
-        const row = { id: u.id, account_id: acct.id, name: u.name, email: u.email, password_hash: u.password, role: u.role, phone: u.phone || '', speaker_id: u.speakerId || null };
+        const row = { id: u.id, account_id: acct.id, name: u.name, email: (u.email || '').toLowerCase(), role: u.role, phone: u.phone || '', speaker_id: u.speakerId || null };
         if (eu) await sb.from('users').update(row).eq('id', u.id);
         else await sb.from('users').insert(row);
       }
@@ -57,7 +58,7 @@ const loadAccounts = async () => {
       const { data: users } = await sb.from('users').select('*').eq('account_id', a.id);
       result.push({
         id: a.id, name: a.name,
-        users: (users || []).map(u => ({ id: u.id, email: u.email, password: u.password_hash, name: u.name, role: u.role, phone: u.phone || '', speakerId: u.speaker_id || null }))
+        users: (users || []).map(u => ({ id: u.id, email: u.email, name: u.name, role: u.role, phone: u.phone || '', speakerId: u.speaker_id || null }))
       });
     }
     return result;
@@ -107,7 +108,7 @@ const saveAcctData = async (acctId, eventId, d) => {
       const signupRows = [];
       for (const a of d.attendees) {
         for (const sid of (a.signups || [])) {
-          signupRows.push({ attendee_id: a.id, session_id: sid });
+          signupRows.push({ attendee_id: a.id, session_id: sid, account_id: acctId });
         }
       }
       if (signupRows.length) await sb.from('session_signups').insert(signupRows);
@@ -128,9 +129,7 @@ const saveAcctData = async (acctId, eventId, d) => {
     }
     // Save agenda settings
     const agRow = { account_id: acctId, event_id: eventId, colors: d.aC || {}, layout: d.aL || {}, features: d.aF || {} };
-    const { data: existAg } = await sb.from('agenda_settings').select('id').eq('event_id', eventId).limit(1).single();
-    if (existAg) await sb.from('agenda_settings').update(agRow).eq('id', existAg.id);
-    else await sb.from('agenda_settings').insert(agRow);
+    await sb.from('agenda_settings').upsert(agRow, { onConflict: 'event_id' });
     // Save documents
     await sb.from('documents').delete().eq('event_id', eventId);
     if (d.documents?.length) {
@@ -420,24 +419,22 @@ function useTheme(){const[theme,setTheme]=useState('system');
 function ThemeToggle({theme,setTheme}){return <div className="tabs" role="radiogroup" aria-label="Theme" style={{width:'100%'}}>{[['system','System'],['light','Light'],['dark','Dark']].map(([k,l])=><button key={k} type="button" role="radio" aria-checked={theme===k} className={`tab${theme===k?' act':''}`} style={{flex:1,justifyContent:'center',height:26}} onClick={()=>setTheme(k)} title={l}>{THEME_ICONS[k]}<span className="sr-only">{l}</span></button>)}</div>}
 function Brand({size=16}){return <span style={{display:'inline-flex',alignItems:'center',gap:8,fontWeight:600,fontSize:size,letterSpacing:'-.02em'}}><span className="login-mark" aria-hidden="true" style={{width:size+8,height:size+8,fontSize:size-3,borderRadius:6}}>E</span>Eventide</span>}
 
-function LoginScreen({accountsList, onLogin, onRegister}) {
-  const [mode,setMode]=useState('login');
+function LoginScreen({onSignIn, onRegister}) {
+  const [mode,setMode]=useState('login');const [busy,setBusy]=useState(false);
   const [email,setEmail]=useState('');const [pw,setPw]=useState('');const [err,setErr]=useState('');
   const [regName,setRegName]=useState('');const [regEmail,setRegEmail]=useState('');const [regPhone,setRegPhone]=useState('');
   const [regPw,setRegPw]=useState('');const [regPw2,setRegPw2]=useState('');
-  const submit=()=>{
-    if(!accountsList.length){setErr('Eventide could not reach its database. Check the Supabase connection and try again.');return;}
-    for(const acct of accountsList){const u=acct.users.find(x=>x.email===email&&x.password===pw);if(u){onLogin(u,acct);return;}}
-    setErr('Invalid email or password');
+  const submit=async()=>{
+    if(!email||!pw){setErr('Enter your email and password');return;}
+    setBusy(true);setErr('');const e=await onSignIn(email,pw);setBusy(false);if(e)setErr(e);
   };
-  const doRegister=()=>{
+  const doRegister=async()=>{
     if(!regName||!regEmail||!regPw){setErr('Please fill all required fields');return;}
     if(regPw!==regPw2){setErr('Passwords do not match');return;}
     if(regPw.length<6){setErr('Password must be at least 6 characters');return;}
-    for(const acct of accountsList){if(acct.users.find(x=>x.email===regEmail)){setErr('Email already registered');return;}}
-    onRegister({name:regName,email:regEmail,phone:regPhone,password:regPw});
+    setBusy(true);setErr('');const e=await onRegister({name:regName,email:regEmail,phone:regPhone,password:regPw});setBusy(false);if(e)setErr(e);
   };
-  const demos=[['Admin','admin@eventide.io','admin123'],['Editor','editor@eventide.io','editor123'],['Attendee','attendee@eventide.io','attendee123']];
+  const demos=[['Admin','admin@eventide.io','admin123'],['Editor','editor@eventide.io','editor123'],['Speaker','amara@quantumai.io','speaker123'],['Attendee','attendee@eventide.io','attendee123']];
   const fillDemo=(e,p)=>{setMode('login');setEmail(e);setPw(p);setErr('')};
   const brand=<div className="login-brand"><span className="login-mark" aria-hidden="true">E</span>Eventide</div>;
   const side=<aside className="login-side" aria-labelledby="demo-h">
@@ -454,7 +451,7 @@ function LoginScreen({accountsList, onLogin, onRegister}) {
     <div className="fg"><label className="fl" htmlFor="reg-phone">Phone</label><input id="reg-phone" className="fi" type="tel" value={regPhone} onChange={e=>setRegPhone(e.target.value)} placeholder="+1 (555) 000-0000" autoComplete="tel"/></div>
     <div className="frow"><div className="fg"><label className="fl" htmlFor="reg-pw">Password *</label><input id="reg-pw" className="fi" type="password" value={regPw} onChange={e=>setRegPw(e.target.value)} placeholder="Min 6 characters" autoComplete="new-password"/></div>
     <div className="fg"><label className="fl" htmlFor="reg-pw2">Confirm Password *</label><input id="reg-pw2" className="fi" type="password" value={regPw2} onChange={e=>setRegPw2(e.target.value)} placeholder="Re-enter password" autoComplete="new-password"/></div></div>
-    <button type="submit" className="btn btn-p" style={{width:'100%',height:40,marginTop:4}}>Create Account</button>
+    <button type="submit" className="btn btn-p" disabled={busy} style={{width:'100%',height:40,marginTop:4}}>{busy?'Creating account…':'Create Account'}</button>
     <div className="login-alt">Already have an account? <button type="button" onClick={()=>{setMode('login');setErr('')}}>Sign in</button></div>
   </form>{side}</div></div>;
   return <div className="login-wrap"><div className="login-shell"><form className="login-card" onSubmit={e=>{e.preventDefault();submit()}} noValidate>
@@ -462,7 +459,7 @@ function LoginScreen({accountsList, onLogin, onRegister}) {
     {err&&<div className="login-err" role="alert">{err}</div>}
     <div className="fg"><label className="fl" htmlFor="login-email">Email</label><input id="login-email" className="fi" type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="admin@eventide.io" autoComplete="username"/></div>
     <div className="fg"><label className="fl" htmlFor="login-pw">Password</label><input id="login-pw" className="fi" type="password" value={pw} onChange={e=>setPw(e.target.value)} placeholder="Enter password" autoComplete="current-password"/></div>
-    <button type="submit" className="btn btn-p" style={{width:'100%',height:40,marginTop:4}}>Sign In</button>
+    <button type="submit" className="btn btn-p" disabled={busy} style={{width:'100%',height:40,marginTop:4}}>{busy?'Signing in…':'Sign In'}</button>
     <div className="login-alt">Attending an event? <button type="button" onClick={()=>{setMode('register');setErr('')}}>Register here</button></div>
   </form>{side}</div></div>;
 }
@@ -551,13 +548,13 @@ function SessionForm({session,speakers,sTypes,tags,tracks,onSave,onClose,documen
 function AttendeeForm({attendee,onSave,onClose,ticketTypes}){const[f,setF]=useState(attendee||{name:'',email:'',ticket:'General',checkedIn:false});const set=(k,v)=>setF(p=>({...p,[k]:v}));return <><div className="frow"><div className="fg"><label className="fl">Name *</label><input className="fi" value={f.name} onChange={e=>set('name',e.target.value)}/></div><div className="fg"><label className="fl">Email</label><input className="fi" value={f.email} onChange={e=>set('email',e.target.value)}/></div></div><div className="fg"><label className="fl">Ticket</label><select className="fsel" value={f.ticket} onChange={e=>set('ticket',e.target.value)}>{(ticketTypes||[{label:'General'}]).map(t=><option key={t.label} value={t.label}>{t.label}</option>)}</select></div><div className="factions"><button className="btn btn-s" onClick={onClose}>Cancel</button><button className="btn btn-p" onClick={()=>{if(f.name)onSave({...f,id:f.id||`a-${uid()}`})}}>{attendee?'Update':'Add'}</button></div></>}
 function TypeTagForm({item,onSave,onClose,label}){const[f,setF]=useState(item||{value:'',label:'',color:'#6C63FF'});const set=(k,v)=>setF(p=>({...p,[k]:v}));return <><div className="frow"><div className="fg"><label className="fl">{label} *</label><input className="fi" value={f.label} onChange={e=>{set('label',e.target.value);if(!item)set('value',e.target.value.toLowerCase().replace(/[^a-z0-9]/g,''))}}/></div><div className="fg"><label className="fl">Key</label><input className="fi" value={f.value||''} onChange={e=>set('value',e.target.value)}/></div></div><div className="fg"><label className="fl">Color</label><div style={{display:'flex',gap:8,alignItems:'center'}}><input type="color" value={f.color} onChange={e=>set('color',e.target.value)} style={{width:32,height:32,border:'none',borderRadius:6,cursor:'pointer'}}/><input className="fi" value={f.color} onChange={e=>set('color',e.target.value)} style={{width:100}}/></div></div><div className="factions"><button className="btn btn-s" onClick={onClose}>Cancel</button><button className="btn btn-p" onClick={()=>{if(f.label)onSave({...f,id:f.id||`tag-${uid()}`,value:f.value||f.label.toLowerCase().replace(/[^a-z0-9]/g,'')})}}>{item?'Update':'Add'}</button></div></>}
 function UserForm({user,onSave,onClose,isOwner,speakers}){
-  const[f,setF]=useState(user||{name:'',email:'',password:'',role:'editor',speakerId:null});
+  const[f,setF]=useState(user||{name:'',email:'',role:'editor',speakerId:null});
   const set=(k,v)=>setF(p=>({...p,[k]:v}));
   return <><div className="frow"><div className="fg"><label className="fl">Name *</label><input className="fi" value={f.name} onChange={e=>set('name',e.target.value)}/></div><div className="fg"><label className="fl">Email *</label><input className="fi" type="email" value={f.email} onChange={e=>set('email',e.target.value)}/></div></div>
-    <div className="fg"><label className="fl">{user?'New Password (leave blank to keep)':'Password *'}</label><input className="fi" type="password" value={f.password||''} onChange={e=>set('password',e.target.value)} placeholder={user?'Leave blank to keep current':''}/></div>
+    {!user&&<div className="fg" style={{fontSize:13,color:'var(--t2)'}}>They sign in by choosing “Register here” with this email and setting their own password.</div>}
     {isOwner&&<div className="fg"><label className="fl">Role</label><select className="fsel" value={f.role} onChange={e=>set('role',e.target.value)}><option value="admin">Admin</option><option value="editor">Editor</option><option value="speaker">Speaker</option></select></div>}
     {f.role==='speaker'&&speakers&&speakers.length>0&&<div className="fg"><label className="fl">Linked Speaker Profile</label><select className="fsel" value={f.speakerId||''} onChange={e=>set('speakerId',e.target.value||null)}><option value="">— None —</option>{speakers.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select><div style={{fontSize:12,color:'var(--t3)',marginTop:4}}>Links this user to a speaker profile so they can edit their own sessions.</div></div>}
-    <div className="factions"><button className="btn btn-s" onClick={onClose}>Cancel</button><button className="btn btn-p" onClick={()=>{if(f.name&&f.email&&(user||f.password))onSave({...f,id:f.id||`u-${uid()}`,password:f.password||(user?.password||'')})}}>{user?'Update':'Add'} User</button></div>
+    <div className="factions"><button className="btn btn-s" onClick={onClose}>Cancel</button><button className="btn btn-p" onClick={()=>{if(f.name&&f.email)onSave({...f,email:f.email.trim().toLowerCase(),id:f.id||`u-${uid()}`})}}>{user?'Update':'Add'} User</button></div>
   </>;
 }
 
@@ -1062,20 +1059,19 @@ function ProfilePage({curUser,acct,setAcct,setCurUser,doSave}){
   const[f,setF]=useState({name:curUser.name,email:curUser.email});const[saved,setSaved]=useState(false);
   const[showPwModal,setShowPwModal]=useState(false);const[pw1,setPw1]=useState('');const[pw2,setPw2]=useState('');const[pwErr,setPwErr]=useState('');
   const set=(k,v)=>setF(p=>({...p,[k]:v}));
-  const save=()=>{const updated={...curUser,name:f.name,email:f.email};
+  const save=()=>{const updated={...curUser,name:f.name};
     setAcct(a=>({...a,users:a.users.map(u=>u.id===curUser.id?updated:u)}));setCurUser(updated);doSave();setSaved(true);setTimeout(()=>setSaved(false),2000)};
-  const resetPw=()=>{
+  const resetPw=async()=>{
     if(!pw1){setPwErr('Please enter a new password');return}
     if(pw1.length<6){setPwErr('Password must be at least 6 characters');return}
     if(pw1!==pw2){setPwErr('Passwords do not match');return}
-    const updated={...curUser,name:f.name,email:f.email,password:pw1};
-    setAcct(a=>({...a,users:a.users.map(u=>u.id===curUser.id?updated:u)}));setCurUser(updated);doSave();
+    const{error}=await sb.auth.updateUser({password:pw1});if(error){setPwErr(error.message);return}
     setPw1('');setPw2('');setPwErr('');setShowPwModal(false);setSaved(true);setTimeout(()=>setSaved(false),2000);
   };
   return <div><div className="ph"><div><div className="pt">My Profile</div><div className="ps">Update your account details</div></div></div>
     <div className="card" style={{maxWidth:500}}>
       <div className="fg"><label className="fl">Name</label><input className="fi" value={f.name} onChange={e=>set('name',e.target.value)}/></div>
-      <div className="fg"><label className="fl">Email</label><input className="fi" type="email" value={f.email} onChange={e=>set('email',e.target.value)}/></div>
+      <div className="fg"><label className="fl">Email</label><input className="fi" type="email" value={f.email} readOnly aria-describedby="email-note"/><div id="email-note" style={{fontSize:12,color:'var(--t3)',marginTop:4}}>Your email is how you sign in. Ask an admin to change it.</div></div>
       <div style={{fontSize:11,color:'var(--t3)',marginBottom:12}}>Role: <RoleBadge role={curUser.role}/></div>
       <div style={{display:'flex',gap:8}}>
         <button className="btn btn-p" onClick={save}>{saved?<>{I.check} Saved</>:<>{I.save} Update Profile</>}</button>
@@ -1094,7 +1090,7 @@ function ProfilePage({curUser,acct,setAcct,setCurUser,doSave}){
 // ═══ OWNER: ACCOUNTS MANAGEMENT ═══
 function OwnerAccountsPage({accountsList,setAccountsList,doSaveAccts}){
   const[m,setM]=useState(null);const[expanded,setExpanded]=useState(null);
-  const addAcct=()=>{const id=`acct-${uid()}`;setAccountsList(p=>[...p,{id,name:'New Client',users:[{id:`u-${uid()}`,email:'newadmin@client.com',password:'pass123',name:'Client Admin',role:'admin'}]}]);doSaveAccts()};
+  const addAcct=()=>{const id=`acct-${uid()}`;setAccountsList(p=>[...p,{id,name:'New Client',users:[{id:`u-${uid()}`,email:`admin-${id.slice(5)}@example.com`,name:'Client Admin',role:'admin'}]}]);doSaveAccts()};
   const delAcct=id=>{if(id==='acct-owner')return;setAccountsList(p=>p.filter(x=>x.id!==id));doSaveAccts()};
   const renameAcct=(id,name)=>{setAccountsList(p=>p.map(a=>a.id===id?{...a,name}:a));doSaveAccts()};
   const addUser=(acctId)=>{setM({acctId,invite:true})};
@@ -1173,20 +1169,19 @@ function AttendeeProfilePage({curUser,acct,setAcct,setCurUser,doSave}){
   const[f,setF]=useState({name:curUser.name,email:curUser.email,phone:curUser.phone||''});const[saved,setSaved]=useState(false);
   const[showPwModal,setShowPwModal]=useState(false);const[pw1,setPw1]=useState('');const[pw2,setPw2]=useState('');const[pwErr,setPwErr]=useState('');
   const set=(k,v)=>setF(p=>({...p,[k]:v}));
-  const save=()=>{const updated={...curUser,name:f.name,email:f.email,phone:f.phone};
+  const save=()=>{const updated={...curUser,name:f.name,phone:f.phone};
     setAcct(a=>({...a,users:a.users.map(u=>u.id===curUser.id?updated:u)}));setCurUser(updated);doSave();setSaved(true);setTimeout(()=>setSaved(false),2000)};
-  const resetPw=()=>{
+  const resetPw=async()=>{
     if(!pw1){setPwErr('Please enter a new password');return}
     if(pw1.length<6){setPwErr('Password must be at least 6 characters');return}
     if(pw1!==pw2){setPwErr('Passwords do not match');return}
-    const updated={...curUser,name:f.name,email:f.email,phone:f.phone,password:pw1};
-    setAcct(a=>({...a,users:a.users.map(u=>u.id===curUser.id?updated:u)}));setCurUser(updated);doSave();
+    const{error}=await sb.auth.updateUser({password:pw1});if(error){setPwErr(error.message);return}
     setPw1('');setPw2('');setPwErr('');setShowPwModal(false);setSaved(true);setTimeout(()=>setSaved(false),2000);
   };
   return <div><div className="ph"><div><div className="pt">My Profile</div></div></div>
     <div className="card" style={{maxWidth:500}}>
       <div className="fg"><label className="fl">Name</label><input className="fi" value={f.name} onChange={e=>set('name',e.target.value)}/></div>
-      <div className="fg"><label className="fl">Email</label><input className="fi" type="email" value={f.email} onChange={e=>set('email',e.target.value)}/></div>
+      <div className="fg"><label className="fl">Email</label><input className="fi" type="email" value={f.email} readOnly aria-describedby="email-note"/><div id="email-note" style={{fontSize:12,color:'var(--t3)',marginTop:4}}>Your email is how you sign in. Ask an admin to change it.</div></div>
       <div className="fg"><label className="fl">Phone</label><input className="fi" type="tel" value={f.phone} onChange={e=>set('phone',e.target.value)} placeholder="+1 (555) 000-0000"/></div>
       <div style={{display:'flex',gap:8}}>
         <button className="btn btn-p" onClick={save}>{saved?'✓ Saved':'Update Profile'}</button>
@@ -1443,36 +1438,9 @@ export default function App(){
   },[curAcct]);
 
   useEffect(()=>{(async()=>{
-    const al=await loadAccounts();
-    const accts=al||[];
-    if(al)setAccountsList(al);
-    // Restore session from localStorage
     try{
-      const saved=localStorage.getItem('eventide_session');
-      if(saved){
-        const{userId,acctId}=JSON.parse(saved);
-        const acct=accts.find(a=>a.id===acctId);
-        if(acct){
-          const user=acct.users.find(u=>u.id===userId);
-          if(user){
-            setCurUser(user);setCurAcct(acct);
-            // Load events list for this account
-            const { data: evList } = sb ? await sb.from('events').select('*').eq('account_id', acct.id).order('date', { ascending: true }) : { data: null };
-            const evts = evList || [];
-            setEventsList(evts);
-            // Restore last event or pick first
-            const savedEvId = localStorage.getItem('eventide_curEventId');
-            const evId = (savedEvId && evts.find(e=>e.id===savedEvId)) ? savedEvId : evts[0]?.id;
-            if (evId) {
-              setCurEventId(evId);
-              setDataLoading(true);
-              try{ applyData(await loadAcctData(acct.id, evId)); } finally { setDataLoading(false); }
-            }
-            setPage(user.role==='attendee'||user.role==='speaker'?'my-schedule':user.role==='owner'&&!evts.length?'accounts':'dashboard');
-          } else { localStorage.removeItem('eventide_session'); }
-        } else { localStorage.removeItem('eventide_session'); }
-      }
-    }catch(e){}
+      if(sb){const{data:{session}}=await sb.auth.getSession();if(session?.user?.email)await startSession(session.user.email,true);}
+    }catch(e){console.error('restore session error:',e)}
     setLoaded(true);
   })()},[]);
 
@@ -1511,32 +1479,44 @@ export default function App(){
     }).catch(()=>setSaving(false));
   },[saveCount]);
 
-  const handleLogin=async(user,acct)=>{setCurUser(user);setCurAcct(acct);
-    // Load events for this account
-    const { data: evList } = sb ? await sb.from('events').select('*').eq('account_id', acct.id).order('date', { ascending: true }) : { data: null };
+  const handleLogin=async(user,acct,restore)=>{setCurUser(user);setCurAcct(acct);
+    const { data: evList } = await sb.from('events').select('*').eq('account_id', acct.id).order('date', { ascending: true });
     const evts = evList || [];
     setEventsList(evts);
-    const evId = evts[0]?.id || '';
+    const savedEvId = restore ? localStorage.getItem('eventide_curEventId') : null;
+    const evId = (savedEvId && evts.find(e=>e.id===savedEvId)) ? savedEvId : (evts[0]?.id || '');
     setCurEventId(evId);
-    if(evId){localStorage.setItem('eventide_curEventId', evId);loadAcct(acct, evId);}else applyData(null);
-    try{localStorage.setItem('eventide_session',JSON.stringify({userId:user.id,acctId:acct.id}))}catch(e){}
+    if(evId){localStorage.setItem('eventide_curEventId', evId);await loadAcct(acct, evId);}else applyData(null);
     setPage(user.role==='attendee'||user.role==='speaker'?'my-schedule':user.role==='owner'&&!evts.length?'accounts':'dashboard')};
-  const handleLogout=()=>{setCurUser(null);setCurAcct(null);setPage('dashboard');setSidebarOpen(false);try{localStorage.removeItem('eventide_session')}catch(e){}};
+  // A signed-in Supabase user is matched to their Eventide profile by email.
+  const startSession=async(email,restore)=>{
+    const al=await loadAccounts();setAccountsList(al||[]);
+    const em=(email||'').trim().toLowerCase();
+    for(const acct of (al||[])){const user=acct.users.find(u=>(u.email||'').toLowerCase()===em);if(user){await handleLogin(user,acct,restore);return null;}}
+    await sb.auth.signOut();
+    return 'This email has no Eventide profile yet. Ask your event admin to invite you, or register as an attendee.';
+  };
+  const signIn=async(email,pw)=>{
+    if(!sb)return 'Eventide is not connected to a database.';
+    const{error}=await sb.auth.signInWithPassword({email:email.trim(),password:pw});
+    if(error)return error.message==='Invalid login credentials'?'Invalid email or password':error.message;
+    return await startSession(email);
+  };
+  const register=async(reg)=>{
+    if(!sb)return 'Eventide is not connected to a database.';
+    const{data,error}=await sb.auth.signUp({email:reg.email.trim(),password:reg.password,options:{data:{name:reg.name}}});
+    if(error)return error.message;
+    if(!data.session)return 'Check your inbox to confirm your email, then sign in.';
+    const r=await sb.rpc('register_attendee',{p_name:reg.name,p_phone:reg.phone||''});
+    if(r.error)return r.error.message;
+    return await startSession(reg.email);
+  };
+  const handleLogout=()=>{sb?.auth.signOut();setCurUser(null);setCurAcct(null);setAccountsList([]);applyData(null);setPage('dashboard');setSidebarOpen(false)};
 
   useEffect(()=>{if(curAcct)setAccountsList(p=>p.map(a=>a.id===curAcct.id?curAcct:a))},[curAcct]);
 
   if(!loaded)return <div style={{display:'flex',alignItems:'center',justifyContent:'center',height:'100vh',background:'var(--bg)'}}><style>{CSS}</style><div style={{color:'var(--t2)'}}>Loading...</div></div>;
-  if(!curUser)return <><style>{CSS}</style><LoginScreen accountsList={accountsList} onLogin={handleLogin} onRegister={(reg)=>{
-    const targetAcct=accountsList.find(a=>a.id!=='acct-owner')||accountsList[0];
-    const newUser={id:`u-${uid()}`,email:reg.email,password:reg.password,name:reg.name,phone:reg.phone||'',role:'attendee'};
-    const newAtt={id:`a-${uid()}`,name:reg.name,email:reg.email,phone:reg.phone||'',ticket:'General',checkedIn:false,signups:[]};
-    const updAcct={...targetAcct,users:[...targetAcct.users,newUser]};
-    setAccountsList(p=>p.map(a=>a.id===targetAcct.id?updAcct:a));
-    saveAccounts(accountsList.map(a=>a.id===targetAcct.id?updAcct:a));
-    setAttendees(p=>[...p,newAtt]);
-    setCurUser(newUser);setCurAcct(updAcct);loadAcct(updAcct);setPage('my-schedule');
-    saveAcctData(updAcct.id,curEventId,{event,speakers,sessions,attendees:[...attendees,newAtt],sTypes,tags,aC,aL,aF,announcements,documents});
-  }}/></>;
+  if(!curUser)return <><style>{CSS}</style><LoginScreen onSignIn={signIn} onRegister={register}/></>;
 
   const isOwner=curUser.role==='owner';const isAdmin=curUser.role==='admin'||isOwner;const isAttendee=curUser.role==='attendee';const isSpeaker=curUser.role==='speaker';
   const nav=isAttendee?[

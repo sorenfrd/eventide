@@ -18,7 +18,10 @@ import { agendaRoomsHTML } from "@/lib/agendaRooms";
 const fmt12 = (t) => { if (!t) return ""; const [h, m] = t.split(":"); const hr = parseInt(h); if (isNaN(hr)) return t; return (hr % 12 === 0 ? 12 : hr % 12) + ":" + m + " " + (hr >= 12 ? "PM" : "AM"); };
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
-const SUPABASE_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
+// The embed is public, but the tables are locked to signed-in members, so this
+// route reads with the service role key. It runs only on the server and must
+// never be exposed to the browser (no NEXT_PUBLIC_ prefix).
+const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 
 // ─── Social platforms config (must match your main app) ───
 const SOCIAL_PLATFORMS = [
@@ -302,7 +305,7 @@ export async function GET(request, { params }) {
   const { acctId } = await params;
 
   if (!SUPABASE_URL || !SUPABASE_KEY) {
-    return new Response("<h1>Supabase not configured</h1>", {
+    return new Response("<h1>Agenda unavailable</h1><p>Set SUPABASE_SERVICE_ROLE_KEY on the server.</p>", {
       status: 500,
       headers: { "Content-Type": "text/html" },
     });
