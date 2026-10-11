@@ -20,8 +20,8 @@ async function geist(file: string) {
 // sessions drawn to scale across the day (9 AM to 5 PM).
 const rooms: [string, [number, number, string, string][]][] = [
   ['Grand Ballroom', [[9, 10, 'Keynote', '#00BE99'], [10.25, 11.25, 'Ethics', '#00BE99'], [13.5, 14.5, 'Fireside', '#00BE99'], [16.25, 17, 'Close', '#00BE99']]],
-  ['Room 201', [[10.25, 12.25, 'Design Systems', '#F59E0B'], [13.5, 15.5, 'Components', '#F59E0B']]],
   ['Room 102', [[10.25, 11.25, 'Cloud', '#3B82F6'], [13.5, 14.5, 'Data', '#3B82F6'], [15, 16, 'ML infra', '#3B82F6']]],
+  ['Room 201', [[10.25, 12.25, 'Design Systems', '#F59E0B'], [13.5, 15.5, 'Components', '#F59E0B']]],
   ['Atrium', [[12.5, 13.5, 'Lunch', '#00BE99']]],
 ];
 

@@ -314,22 +314,26 @@ body{font-family:var(--font);font-size:14px;line-height:1.5;background:var(--bg)
 .bar{height:6px;border-radius:3px;background:var(--s2);overflow:hidden}.bar>i{display:block;height:100%;border-radius:3px}
 .dash-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;align-items:start}
 .rt{position:relative}
-.rt-scroll{overflow-x:auto;scroll-snap-type:x proximity}
+.rt-scroll{overflow:auto;overscroll-behavior:contain}.rt-scroll.busy{max-height:560px}
+.rt-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 18px 2px}
+.rt-more{display:flex;justify-content:center;padding:0 18px 16px}
 @media(max-width:900px){.rt::after{content:'';position:absolute;top:0;right:0;bottom:0;width:28px;background:linear-gradient(to right,transparent,var(--s1));pointer-events:none}}
 .rt-inner{min-width:860px;padding:4px 18px 16px}
-.rt-axis{display:grid;grid-template-columns:132px 1fr;height:28px;align-items:end}
+.rt-axis{display:grid;grid-template-columns:132px 1fr;height:30px;align-items:end;position:sticky;top:0;z-index:4;background:var(--s1)}
+.rt-corner{position:sticky;left:0;height:100%;background:var(--s1);z-index:5}
 .rt-ticks{position:relative;height:100%}
 .rt-tick{position:absolute;bottom:4px;transform:translateX(-50%);font-size:12px;color:var(--t3);white-space:nowrap}
 .rt-row{display:grid;grid-template-columns:132px 1fr;min-height:74px;border-top:1px solid var(--b1)}
-.rt-room{display:flex;align-items:center;font-size:13px;font-weight:500;padding-right:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rt-room{position:sticky;left:0;z-index:3;background:var(--s1);display:flex;align-items:center;font-size:13px;font-weight:500;padding-right:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rt-lane{position:relative;background-image:linear-gradient(to right,var(--b1) 1px,transparent 1px);background-size:var(--hour) 100%}
 .rt-blk{position:absolute;top:6px;bottom:6px;border-radius:6px;padding:5px 8px;font-size:12px;line-height:1.3;overflow:hidden;border:1px solid;cursor:default;text-align:left;font-family:var(--font);color:var(--t1);min-width:0}
 .rt-blk b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-weight:500;overflow:hidden}
 .rt-blk span{display:block;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 button.rt-blk{cursor:pointer}button.rt-blk:hover{filter:brightness(.97)}
+.rt-row.compact{min-height:44px}.rt-row.compact .rt-blk{top:4px;bottom:4px;padding:3px 8px;display:flex;align-items:center}.rt-row.compact .rt-blk b{display:block;white-space:nowrap;text-overflow:ellipsis}.rt-row.compact .rt-blk span{display:none}
 .rt-blk.live{box-shadow:0 0 0 2px var(--s1),0 0 0 3px var(--t1)}
 .rt-now{position:absolute;top:0;bottom:0;width:2px;background:var(--err);z-index:0;pointer-events:none}.rt-lane{z-index:1}.rt-blk{z-index:1}
-.rt-now em{position:absolute;top:-22px;z-index:3;left:50%;transform:translateX(-50%);font-style:normal;font-size:11px;font-weight:600;color:#fff;background:var(--err);padding:1px 6px;border-radius:4px;white-space:nowrap}
+.rt-now-label{position:absolute;bottom:4px;z-index:6;left:50%;transform:translateX(-50%);font-style:normal;font-size:11px;font-weight:600;color:#fff;background:var(--err);padding:1px 6px;border-radius:4px;white-space:nowrap}
 .rt-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--t2)}
 .rt-legend span{display:inline-flex;align-items:center;gap:6px}.rt-legend i{width:10px;height:10px;border-radius:3px;display:block}
 .srow{display:grid;grid-template-columns:92px minmax(0,1fr) auto;gap:16px;align-items:center;padding:12px 16px;cursor:pointer;transition:background .12s}
@@ -675,38 +679,60 @@ ${features.showFooter?`<div style="text-align:center;padding:${hGap} 0;font-size
 // "March 15, 2026" or "March 15–16, 2026" for multi-day events
 const eventDates=ev=>{if(!ev?.date)return '';const a=new Date(ev.date+'T12:00:00'),b=ev.endDate&&ev.endDate!==ev.date?new Date(ev.endDate+'T12:00:00'):null;const md=d=>d.toLocaleDateString('en-US',{month:'long',day:'numeric'});if(!b)return a.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});return a.getMonth()===b.getMonth()&&a.getFullYear()===b.getFullYear()?`${md(a)}–${b.getDate()}, ${b.getFullYear()}`:`${md(a)} – ${md(b)}, ${b.getFullYear()}`};
 // One room order everywhere: the order rooms are first used across the whole
-// event (by date, then start time). Shared with src/lib/agendaRooms.js.
-const roomOrder=list=>[...new Set([...list].filter(s=>s.startTime).sort((a,b)=>(a.date||'').localeCompare(b.date||'')||a.startTime.localeCompare(b.startTime)||String(a.id).localeCompare(String(b.id))).map(s=>s.room||'Unassigned'))];
+// event (by date, then start time, then room name in natural order: "Room 2"
+// before "Room 10"). Shared with src/lib/agendaRooms.js.
+const roomOrder=list=>[...new Set([...list].filter(s=>s.startTime).sort((a,b)=>(a.date||'').localeCompare(b.date||'')||a.startTime.localeCompare(b.startTime)||(a.room||'').localeCompare(b.room||'',undefined,{numeric:true})).map(s=>s.room||'Unassigned'))];
 const toMin=t=>{const[h,m]=(t||'0:0').split(':').map(Number);return(h||0)*60+(m||0)};
 const hourLabel=h=>{const a=h>=12?'PM':'AM';const x=h%12===0?12:h%12;return x+' '+a};
 const localISO=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-function RoomTimeline({sessions,tracks,sTypes,speakers,date,onOpen,demoClock}){
-  const[now,setNow]=useState(null);
+// Rooms are rows and time runs across, so many parallel rooms grow the height,
+// not the width. Busy days (more than 10 rooms) get compact rows and a scroll
+// box with the time axis and room names pinned. Optional track/room filters and
+// a room cap ("Show all") keep large events scannable.
+function RoomTimeline({sessions,tracks,sTypes,speakers,date,onOpen,demoClock,maxRooms,filterable}){
+  const[now,setNow]=useState(null);const[track,setTrack]=useState('all');const[q,setQ]=useState('');const[showAll,setShowAll]=useState(false);
   useEffect(()=>{const tick=()=>setNow(new Date());tick();const id=setInterval(tick,60000);return()=>clearInterval(id)},[]);
   const dates=[...new Set(sessions.map(s=>s.date).filter(Boolean))].sort();
   const day=date&&dates.includes(date)?date:dates[0];
-  const ds=sessions.filter(s=>s.date===day&&s.startTime&&s.endTime);
-  if(!ds.length)return <div className="panel-empty">No sessions scheduled yet.</div>;
-  const used=new Set(ds.map(s=>s.room||'Unassigned'));const rooms=roomOrder(sessions).filter(r=>used.has(r));
-  const h0=Math.floor(Math.min(...ds.map(s=>toMin(s.startTime)))/60),h1=Math.max(h0+1,Math.ceil(Math.max(...ds.map(s=>toMin(s.endTime)))/60));
+  const dayAll=sessions.filter(s=>s.date===day&&s.startTime&&s.endTime);
+  if(!dayAll.length)return <div className="panel-empty">No sessions scheduled yet.</div>;
+  const roomOf=s=>s.room||'Unassigned';
+  const allRooms=roomOrder(sessions).filter(r=>dayAll.some(s=>roomOf(s)===r));
+  const trackNames=[...new Set(dayAll.map(s=>s.track).filter(Boolean))];
+  const ds=dayAll.filter(s=>track==='all'||s.track===track);
+  let rooms=allRooms.filter(r=>ds.some(s=>roomOf(s)===r)&&(!q||r.toLowerCase().includes(q.trim().toLowerCase())));
+  const matched=rooms.length;const capped=!!maxRooms&&!showAll&&matched>maxRooms;if(capped)rooms=rooms.slice(0,maxRooms);
+  const busy=allRooms.length>10;
+  const h0=Math.floor(Math.min(...dayAll.map(s=>toMin(s.startTime)))/60),h1=Math.max(h0+1,Math.ceil(Math.max(...dayAll.map(s=>toMin(s.endTime)))/60));
   const span=(h1-h0)*60,pct=m=>((m-h0*60)/span*100);
-  // The demo event is in the past or future, so the demo account shows a labelled demo clock.
   const nowMin=demoClock!=null?demoClock:now&&localISO(now)===day?now.getHours()*60+now.getMinutes():null;
   const showNow=nowMin!==null&&nowMin>=h0*60&&nowMin<=h1*60;
   const colorOf=s=>(tracks||[]).find(t=>t.label===s.track)?.color||(sTypes||[]).find(t=>t.value===s.type)?.color||'#71717A';
   const hours=Array.from({length:h1-h0+1},(_,i)=>h0+i);
-  return <div className="rt"><div className="rt-scroll"><div className="rt-inner" style={{'--hour':`${100/(h1-h0)}%`}}>
-    <div className="rt-axis"><div/><div className="rt-ticks">{hours.map((h,i)=><span key={h} className="rt-tick" style={{left:`${i/(h1-h0)*100}%`,transform:i===0?'none':i===hours.length-1?'translateX(-100%)':undefined}}>{hourLabel(h)}</span>)}
-      {showNow&&<span className="rt-now" style={{left:`${pct(nowMin)}%`,top:'100%',height:rooms.length*74}}><em>{fmt12(`${Math.floor(nowMin/60)}:${String(nowMin%60).padStart(2,'0')}`)}{demoClock!=null?' · demo time':''}</em></span>}</div></div>
-    {rooms.map(r=><div key={r} className="rt-row"><div className="rt-room" title={r}>{r}</div><div className="rt-lane">
-      {ds.filter(s=>(s.room||'Unassigned')===r).map(s=>{const c=colorOf(s);const a=toMin(s.startTime),b=toMin(s.endTime);const live=showNow&&nowMin>=a&&nowMin<b;
-        const spk=(s.speakers||[]).map(id=>(speakers||[]).find(x=>x.id===id)?.name).filter(Boolean).join(', ');
-        const style={left:`calc(${pct(a)}% + 2px)`,width:`calc(${pct(b)-pct(a)}% - 4px)`,background:`color-mix(in srgb, ${c} ${live?34:16}%, var(--s1))`,borderColor:`color-mix(in srgb, ${c} 60%, var(--s1))`};
-        const label=`${s.title}, ${fmt12(s.startTime)} to ${fmt12(s.endTime)}, ${r}${spk?', '+spk:''}`;
-        const inner=<><b>{s.title}</b><span>{b-a<90?fmt12(s.startTime):`${fmt12(s.startTime)} – ${fmt12(s.endTime)}`}</span></>;
-        return onOpen?<button key={s.id} type="button" className={`rt-blk${live?' live':''}`} style={style} title={label} aria-label={'Edit '+label} onClick={()=>onOpen(s)}>{inner}</button>:<div key={s.id} className={`rt-blk${live?' live':''}`} style={style} title={label}>{inner}</div>})}
-    </div></div>)}
-  </div></div></div>;
+  const nowLabel=showNow?fmt12(`${Math.floor(nowMin/60)}:${String(nowMin%60).padStart(2,'0')}`)+(demoClock!=null?' · demo time':''):'';
+  return <div className="rt">
+    {filterable&&allRooms.length>6&&<div className="rt-tools">
+      <div className="chips" role="group" aria-label="Filter rooms by track">{['all',...trackNames].map(t=><button key={t} type="button" aria-pressed={track===t} className={`chip${track===t?' on':''}`} onClick={()=>setTrack(t)}>{t!=='all'&&<i style={{background:(tracks||[]).find(x=>x.label===t)?.color||'var(--t3)'}}/>}{t==='all'?'All tracks':t}</button>)}</div>
+      <div className="sbar" style={{flex:'0 1 220px'}}>{I.search}<input aria-label="Find a room" placeholder="Find a room…" value={q} onChange={e=>setQ(e.target.value)}/></div>
+      <span className="panel-m">{matched} of {allRooms.length} rooms</span>
+    </div>}
+    {rooms.length===0?<div className="panel-empty">No rooms match. <button type="button" className="btn btn-g btn-sm" onClick={()=>{setTrack('all');setQ('')}}>Clear filters</button></div>:
+    <div className={`rt-scroll${busy?' busy':''}`} tabIndex={busy?0:undefined} aria-label={busy?'Room schedule, scrollable':undefined}><div className="rt-inner" style={{'--hour':`${100/(h1-h0)}%`}}>
+      <div className="rt-axis"><div className="rt-corner"/><div className="rt-ticks">{hours.map((h,i)=><span key={h} className="rt-tick" style={{left:`${i/(h1-h0)*100}%`,transform:i===0?'none':i===hours.length-1?'translateX(-100%)':undefined}}>{hourLabel(h)}</span>)}
+        {showNow&&<em className="rt-now-label" style={{left:`${pct(nowMin)}%`}}>{nowLabel}</em>}</div></div>
+      {rooms.map(r=><div key={r} className={`rt-row${busy?' compact':''}`}><div className="rt-room" title={r}>{r}</div><div className="rt-lane">
+        {showNow&&<span className="rt-now" style={{left:`${pct(nowMin)}%`}} aria-hidden="true"/>}
+        {ds.filter(s=>roomOf(s)===r).map(s=>{const c=colorOf(s);const a=toMin(s.startTime),b=toMin(s.endTime);const live=showNow&&nowMin>=a&&nowMin<b;
+          const spk=(s.speakers||[]).map(id=>(speakers||[]).find(x=>x.id===id)?.name).filter(Boolean).join(', ');
+          const style={left:`calc(${pct(a)}% + 2px)`,width:`calc(${pct(b)-pct(a)}% - 4px)`,background:`color-mix(in srgb, ${c} ${live?34:16}%, var(--s1))`,borderColor:`color-mix(in srgb, ${c} 60%, var(--s1))`};
+          const label=`${s.title}, ${fmt12(s.startTime)} to ${fmt12(s.endTime)}, ${r}${spk?', '+spk:''}`;
+          const inner=<><b>{s.title}</b><span>{b-a<90?fmt12(s.startTime):`${fmt12(s.startTime)} – ${fmt12(s.endTime)}`}</span></>;
+          const cls=`rt-blk${live?' live':''}`;
+          return onOpen?<button key={s.id} type="button" className={cls} style={style} title={label} aria-label={'Edit '+label} onClick={()=>onOpen(s)}>{inner}</button>:<div key={s.id} className={cls} style={style} title={label}>{inner}</div>})}
+      </div></div>)}
+    </div></div>}
+    {maxRooms&&matched>maxRooms&&<div className="rt-more"><button type="button" className="btn btn-s btn-sm" onClick={()=>setShowAll(v=>!v)}>{showAll?'Show fewer rooms':`Show all ${matched} rooms`}</button></div>}
+  </div>;
 }
 function TrackLegend({sessions,tracks}){const used=[...new Set(sessions.map(s=>s.track).filter(Boolean))];return <div className="rt-legend">{used.map(t=><span key={t}><i style={{background:(tracks||[]).find(x=>x.label===t)?.color||'#71717A'}}/>{t}</span>)}</div>}
 
@@ -738,8 +764,8 @@ function DashboardPage({speakers,sessions,attendees,sTypes,event,announcements,t
 
     <section className="panel" style={{marginBottom:16}} aria-labelledby="rt-h">
       <div className="panel-h" style={{flexWrap:'wrap'}}><div><div className="panel-t" id="rt-h">Schedule by room</div><div className="panel-m">{dayLabel(shownDay)}</div></div>
-        <div style={{display:'flex',alignItems:'center',gap:16,flexWrap:'wrap'}}>{days.length>1&&<div className="tabs" role="tablist" aria-label="Day">{days.map(d=><button key={d} type="button" role="tab" aria-selected={d===shownDay} className={`tab${d===shownDay?' act':''}`} onClick={()=>setDay(d)}>{dayLabel(d,{weekday:'short',month:'short',day:'numeric'})}</button>)}</div>}<TrackLegend sessions={sessions.filter(s=>s.date===shownDay)} tracks={tracks}/></div></div>
-      <RoomTimeline sessions={sessions} tracks={tracks} sTypes={sTypes} speakers={speakers} date={shownDay} demoClock={isDemo?640:null}/>
+        <div style={{display:'flex',alignItems:'center',gap:16,flexWrap:'wrap'}}>{days.length>1&&<div className="tabs" role="tablist" aria-label="Day">{days.map(d=><button key={d} type="button" role="tab" aria-selected={d===shownDay} className={`tab${d===shownDay?' act':''}`} onClick={()=>setDay(d)}>{dayLabel(d,{weekday:'short',month:'short',day:'numeric'})}</button>)}</div>}{new Set(sessions.filter(s=>s.date===shownDay).map(s=>s.room)).size<=6&&<TrackLegend sessions={sessions.filter(s=>s.date===shownDay)} tracks={tracks}/>}</div></div>
+      <RoomTimeline sessions={sessions} tracks={tracks} sTypes={sTypes} speakers={speakers} date={shownDay} demoClock={isDemo?640:null} maxRooms={8} filterable/>
     </section>
 
     <div className="dash-grid">
@@ -824,8 +850,8 @@ function SessionsPage({sessions,speakers,setSessions,sTypes,tags,tracks,doSave,d
     {sessions.length===0?<div className="panel"><div className="panel-empty" style={{padding:'48px 20px'}}><div style={{fontSize:15,fontWeight:600,color:'var(--t1)',marginBottom:4}}>No sessions yet</div><div style={{marginBottom:16}}>Create your first session to build the agenda.</div><button className="btn btn-p" onClick={()=>setModal(true)}>{I.plus} Create Session</button></div></div>:
     fil.length===0?<div className="panel"><div className="panel-empty" style={{padding:'48px 20px'}}>No matching sessions</div></div>:
     view==='timeline'?<>{dates.map(d=>{const ds=sorted.filter(s=>s.date===d);const dl=new Date(d+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
-      return <section key={d} className="panel" style={{marginBottom:16}}><div className="panel-h"><div><div className="panel-t">{dl}</div><div className="panel-m">{ds.length} session{ds.length!==1?'s':''} · select a block to edit</div></div><TrackLegend sessions={ds} tracks={tracks}/></div>
-        <RoomTimeline sessions={ds} tracks={tracks} sTypes={sTypes} speakers={speakers} date={d} onOpen={s=>setModal(s)} demoClock={isDemo?640:null}/></section>})}</>:
+      return <section key={d} className="panel" style={{marginBottom:16}}><div className="panel-h"><div><div className="panel-t">{dl}</div><div className="panel-m">{ds.length} session{ds.length!==1?'s':''} · select a block to edit</div></div>{new Set(ds.map(s=>s.room)).size<=6&&<TrackLegend sessions={ds} tracks={tracks}/>}</div>
+        <RoomTimeline sessions={ds} tracks={tracks} sTypes={sTypes} speakers={speakers} date={d} onOpen={s=>setModal(s)} demoClock={isDemo?640:null} filterable/></section>})}</>:
     <>{dates.map(d=>{const ds=sorted.filter(s=>s.date===d);const dl=new Date(d+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
       return <section key={d} style={{marginBottom:24}}><h2 className="tl-time">{dl} <span style={{fontWeight:400,color:'var(--t2)'}}>· {ds.length} session{ds.length!==1?'s':''}</span></h2>
       <div className="panel rows">{ds.map(s=>{const spks=s.speakers.map(id=>speakers.find(x=>x.id===id)).filter(Boolean);const tcol=trackColor(s.track);
