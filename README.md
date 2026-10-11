@@ -4,7 +4,7 @@ An event management platform for conferences and summits. Organizers run the who
 
 **Live demo: [eventide-amber.vercel.app](https://eventide-amber.vercel.app)**. Pick a role on the sign-in screen to explore a two-day sample event, TechForward Summit 2026. The demo data resets every night.
 
-![Organizer dashboard with the room-by-room schedule](docs/screenshots/dashboard.png)
+![Walkthrough: signing in as the organizer, the room timeline, the sessions timeline and the public agenda](docs/screenshots/demo.gif)
 
 ## What you can try
 
@@ -19,6 +19,27 @@ An event management platform for conferences and summits. Organizers run the who
 |---|---|---|
 | ![Sessions list](docs/screenshots/sessions.png) | ![Public agenda by room](docs/screenshots/agenda-rooms.png) | ![Attendee schedule on mobile](docs/screenshots/attendee-mobile.png) |
 
+## Before and after
+
+Eventide started as a working prototype with a dark, neon-accented interface: stat cards with brightly coloured borders and numbers, spaced capital labels, coloured type badges and a green brand colour competing with the data. The redesign keeps every feature, screen and piece of data, and changes how they're presented. Both versions below show the same live demo event.
+
+| Before | After |
+|---|---|
+| ![Original dashboard](docs/screenshots/before/dashboard.png) | ![Redesigned dashboard](docs/screenshots/dashboard.png) |
+| ![Original sessions list](docs/screenshots/before/sessions.png) | ![Redesigned sessions list](docs/screenshots/sessions.png) |
+
+| Before, on a phone | After, on a phone |
+|---|---|
+| <img src="docs/screenshots/before/attendee-mobile.png" alt="Original attendee schedule on a phone" width="300"> | <img src="docs/screenshots/attendee-mobile.png" alt="Redesigned attendee schedule on a phone" width="300"> |
+
+What changed:
+
+- **Colour carries meaning.** The interface is neutral, so colour only marks tracks, session types and states such as "near capacity".
+- **A schedule you can see.** The dashboard leads with the room timeline instead of a list, so overlaps and gaps are visible at a glance.
+- **Calmer type.** One typeface (Geist) in sentence case with tabular figures, instead of a display font and spaced capitals.
+- **Light and dark themes**, and an "Explore the demo" panel that replaced the passwords printed on the sign-in screen.
+- **Real data and real security underneath.** The prototype checked passwords stored in its own tables. The rebuilt version uses Supabase Auth, Row Level Security and atomic, versioned saves.
+
 ## How it's built
 
 - **Next.js 16 and React 19.** The app is a single client-rendered page; the public agenda embed is a server route (`/api/agenda/[acctId]`) that returns standalone HTML for any host site.
@@ -27,6 +48,7 @@ An event management platform for conferences and summits. Organizers run the who
 - **Atomic saves with conflict detection.** Saving an event goes through one Postgres function, `save_event`, which replaces the event's data in a single transaction, so a failure changes nothing. Each event carries a version number, so if two people edit at once the later save is refused rather than silently overwriting the other person's work.
 - **Multi-tenant.** A platform owner manages client accounts; each account runs its own events and team.
 - **A demo that maintains itself.** A `pg_cron` job rebuilds the sample event nightly, so visitors can edit freely.
+- **Checked on every push.** GitHub Actions runs lint and a production build, and a daily request keeps the free Supabase project from pausing.
 
 ## Design
 
