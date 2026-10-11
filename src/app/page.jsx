@@ -316,24 +316,25 @@ body{font-family:var(--font);font-size:14px;line-height:1.5;background:var(--bg)
 .rt{position:relative}
 .rt-scroll{overflow:auto;overscroll-behavior:contain}.rt-scroll.busy{max-height:560px}
 .rt-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 18px 2px}
-.rt-more{display:flex;justify-content:center;padding:0 18px 16px}
+.rt-more{display:flex;justify-content:center;padding:10px 18px 16px}
 @media(max-width:900px){.rt::after{content:'';position:absolute;top:0;right:0;bottom:0;width:28px;background:linear-gradient(to right,transparent,var(--s1));pointer-events:none}}
-.rt-inner{min-width:860px;padding:4px 18px 16px}
-.rt-axis{display:grid;grid-template-columns:132px 1fr;height:30px;align-items:end;position:sticky;top:0;z-index:4;background:var(--s1)}
-.rt-corner{position:sticky;left:0;height:100%;background:var(--s1);z-index:5}
+.rt-inner{min-width:860px;padding:4px 18px 16px 0}
+.rt-axis{display:grid;grid-template-columns:150px 1fr;height:30px;align-items:end;position:sticky;top:0;z-index:4;background:var(--s1)}
+.rt-corner{position:sticky;left:0;padding-left:18px;height:100%;background:var(--s1);z-index:5}
 .rt-ticks{position:relative;height:100%}
 .rt-tick{position:absolute;bottom:4px;transform:translateX(-50%);font-size:12px;color:var(--t3);white-space:nowrap}
-.rt-row{display:grid;grid-template-columns:132px 1fr;min-height:74px;border-top:1px solid var(--b1)}
-.rt-room{position:sticky;left:0;z-index:3;background:var(--s1);display:flex;align-items:center;font-size:13px;font-weight:500;padding-right:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rt-row{display:grid;grid-template-columns:150px 1fr;min-height:74px;border-top:1px solid var(--b1)}
+.rt-room{position:sticky;left:0;z-index:3;padding-left:18px;background:var(--s1);display:flex;align-items:center;font-size:13px;font-weight:500;padding-right:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rt-lane{position:relative;background-image:linear-gradient(to right,var(--b1) 1px,transparent 1px);background-size:var(--hour) 100%}
 .rt-blk{position:absolute;top:6px;bottom:6px;border-radius:6px;padding:5px 8px;font-size:12px;line-height:1.3;overflow:hidden;border:1px solid;cursor:default;text-align:left;font-family:var(--font);color:var(--t1);min-width:0}
-.rt-blk b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-weight:500;overflow:hidden}
+.rt-blk b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-weight:500;overflow:hidden;overflow-wrap:anywhere}
 .rt-blk span{display:block;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 button.rt-blk{cursor:pointer}button.rt-blk:hover{filter:brightness(.97)}
-.rt-row.compact{min-height:44px}.rt-row.compact .rt-blk{top:4px;bottom:4px;padding:3px 8px;display:flex;align-items:center}.rt-row.compact .rt-blk b{display:block;white-space:nowrap;text-overflow:ellipsis}.rt-row.compact .rt-blk span{display:none}
+.rt-row.compact{min-height:54px}.rt-row.compact .rt-blk{top:4px;bottom:4px;padding:3px 8px;display:flex;align-items:center}.rt-row.compact .rt-blk b{line-height:1.25}.rt-row.compact .rt-blk span{display:none}
 .rt-blk.live{box-shadow:0 0 0 2px var(--s1),0 0 0 3px var(--t1)}
 .rt-now{position:absolute;top:0;bottom:0;width:2px;background:var(--err);z-index:0;pointer-events:none}.rt-lane{z-index:1}.rt-blk{z-index:1}
-.rt-now-label{position:absolute;bottom:4px;z-index:6;left:50%;transform:translateX(-50%);font-style:normal;font-size:11px;font-weight:600;color:#fff;background:var(--err);padding:1px 6px;border-radius:4px;white-space:nowrap}
+.rt-now-label{position:absolute;bottom:4px;z-index:4;left:50%;transform:translateX(-50%);font-style:normal;font-size:11px;font-weight:600;color:#fff;background:var(--err);padding:1px 6px;border-radius:4px;white-space:nowrap}
+@media(max-width:600px){.rt-axis,.rt-row{grid-template-columns:104px 1fr}}
 .rt-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--t2)}
 .rt-legend span{display:inline-flex;align-items:center;gap:6px}.rt-legend i{width:10px;height:10px;border-radius:3px;display:block}
 .srow{display:grid;grid-template-columns:92px minmax(0,1fr) auto;gap:16px;align-items:center;padding:12px 16px;cursor:pointer;transition:background .12s}
@@ -709,7 +710,7 @@ function RoomTimeline({sessions,tracks,sTypes,speakers,date,onOpen,demoClock,max
   const showNow=nowMin!==null&&nowMin>=h0*60&&nowMin<=h1*60;
   const colorOf=s=>(tracks||[]).find(t=>t.label===s.track)?.color||(sTypes||[]).find(t=>t.value===s.type)?.color||'#71717A';
   const hours=Array.from({length:h1-h0+1},(_,i)=>h0+i);
-  const nowLabel=showNow?fmt12(`${Math.floor(nowMin/60)}:${String(nowMin%60).padStart(2,'0')}`)+(demoClock!=null?' · demo time':''):'';
+  const nowLabel=showNow?fmt12(`${Math.floor(nowMin/60)}:${String(nowMin%60).padStart(2,'0')}`):'';
   return <div className="rt">
     {filterable&&allRooms.length>6&&<div className="rt-tools">
       <div className="chips" role="group" aria-label="Filter rooms by track">{['all',...trackNames].map(t=><button key={t} type="button" aria-pressed={track===t} className={`chip${track===t?' on':''}`} onClick={()=>setTrack(t)}>{t!=='all'&&<i style={{background:(tracks||[]).find(x=>x.label===t)?.color||'var(--t3)'}}/>}{t==='all'?'All tracks':t}</button>)}</div>
@@ -718,7 +719,7 @@ function RoomTimeline({sessions,tracks,sTypes,speakers,date,onOpen,demoClock,max
     </div>}
     {rooms.length===0?<div className="panel-empty">No rooms match. <button type="button" className="btn btn-g btn-sm" onClick={()=>{setTrack('all');setQ('')}}>Clear filters</button></div>:
     <div className={`rt-scroll${busy?' busy':''}`} tabIndex={busy?0:undefined} aria-label={busy?'Room schedule, scrollable':undefined}><div className="rt-inner" style={{'--hour':`${100/(h1-h0)}%`}}>
-      <div className="rt-axis"><div className="rt-corner"/><div className="rt-ticks">{hours.map((h,i)=><span key={h} className="rt-tick" style={{left:`${i/(h1-h0)*100}%`,transform:i===0?'none':i===hours.length-1?'translateX(-100%)':undefined}}>{hourLabel(h)}</span>)}
+      <div className="rt-axis"><div className="rt-corner"/><div className="rt-ticks">{hours.map((h,i)=><span key={h} className="rt-tick" aria-hidden={showNow&&Math.abs(h*60-nowMin)<45?true:undefined} style={{left:`${i/(h1-h0)*100}%`,transform:i===0?'none':i===hours.length-1?'translateX(-100%)':undefined,opacity:showNow&&Math.abs(h*60-nowMin)<45?0:undefined}}>{hourLabel(h)}</span>)}
         {showNow&&<em className="rt-now-label" style={{left:`${pct(nowMin)}%`}}>{nowLabel}</em>}</div></div>
       {rooms.map(r=><div key={r} className={`rt-row${busy?' compact':''}`}><div className="rt-room" title={r}>{r}</div><div className="rt-lane">
         {showNow&&<span className="rt-now" style={{left:`${pct(nowMin)}%`}} aria-hidden="true"/>}
@@ -763,7 +764,7 @@ function DashboardPage({speakers,sessions,attendees,sTypes,event,announcements,t
     {sessions.length===0?<div className="panel"><div className="panel-empty" style={{padding:'48px 20px'}}><div style={{fontSize:15,fontWeight:600,color:'var(--t1)',marginBottom:4}}>Welcome to Eventide</div><div>Get started by adding sessions, speakers, and attendees.</div></div></div>:<>
 
     <section className="panel" style={{marginBottom:16}} aria-labelledby="rt-h">
-      <div className="panel-h" style={{flexWrap:'wrap'}}><div><div className="panel-t" id="rt-h">Schedule by room</div><div className="panel-m">{dayLabel(shownDay)}</div></div>
+      <div className="panel-h" style={{flexWrap:'wrap'}}><div><div className="panel-t" id="rt-h">Schedule by room</div><div className="panel-m">{dayLabel(shownDay)}{isDemo?' · demo clock':''}</div></div>
         <div style={{display:'flex',alignItems:'center',gap:16,flexWrap:'wrap'}}>{days.length>1&&<div className="tabs" role="tablist" aria-label="Day">{days.map(d=><button key={d} type="button" role="tab" aria-selected={d===shownDay} className={`tab${d===shownDay?' act':''}`} onClick={()=>setDay(d)}>{dayLabel(d,{weekday:'short',month:'short',day:'numeric'})}</button>)}</div>}{new Set(sessions.filter(s=>s.date===shownDay).map(s=>s.room)).size<=6&&<TrackLegend sessions={sessions.filter(s=>s.date===shownDay)} tracks={tracks}/>}</div></div>
       <RoomTimeline sessions={sessions} tracks={tracks} sTypes={sTypes} speakers={speakers} date={shownDay} demoClock={isDemo?640:null} maxRooms={8} filterable/>
     </section>
