@@ -32,6 +32,8 @@ An event management platform for conferences and summits. Organizers run the who
 
 The interface follows the conventions of tools like Stripe Dashboard, Linear and Vercel: neutral surfaces, one typeface (Geist) with tabular figures, and colour reserved for data such as tracks, session types and states. Light and dark themes come from a single set of design tokens.
 
+![Dashboard in dark mode](docs/screenshots/dashboard-dark.png)
+
 The one deliberate signature is the **room timeline**: each room is a row across the day and every session is a block whose width matches its real duration. It appears on the dashboard, as the Timeline view of the sessions list, and as the "By room" layout of the public agenda. The design system is documented in [`DESIGN.md`](DESIGN.md).
 
 ## Run it locally
