@@ -33,8 +33,9 @@ once the new schema is in place.
    The demo passwords match what the login screen shows. Change them here if you change that list.
 3. **Add `SUPABASE_SECRET_KEY`** to Vercel (Production and Preview).
 4. **Rebuild the database**: SQL Editor → New query → paste all of `db/01-schema.sql` → Run.
-   Then a new query with `db/02-demo-data.sql` → Run. The first script deletes every
-   existing Eventide row.
+   Then a new query with `db/02-demo-data.sql` → Run, then `db/03-hardening.sql` → Run.
+   The first script deletes every existing Eventide row. The RLS warning the editor shows
+   for the first script is a false alarm: RLS is enabled further down the script.
 5. **Deploy** the matching app code (merge to `main`).
 
 ## How access works
