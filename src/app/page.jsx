@@ -150,22 +150,33 @@ const saveAcctData = async (acctId, eventId, d) => {
   } catch (e) { console.error('saveAcctData error:', e); }
 };
 
+// Returns event data, null when the event has nothing in it yet, or { error } when
+// the database could not be read. Callers must not treat an error as an empty event:
+// saving after a failed load would overwrite the real rows with nothing.
 const loadAcctData = async (acctId, eventId) => {
   if (!sb || !eventId) return null;
   try {
-    // Load event
-    const { data: evData } = await sb.from('events').select('*').eq('id', eventId).single();
+    const q = (p) => p.then(r => { if (r.error && r.error.code !== 'PGRST116') throw r.error; return r.data; });
+    const [evData, spData, ssData, atData, stData, tgData, agData, docData, annData] = await Promise.all([
+      q(sb.from('events').select('*').eq('id', eventId).maybeSingle()),
+      q(sb.from('speakers').select('*').eq('event_id', eventId)),
+      q(sb.from('sessions').select('*').eq('event_id', eventId)),
+      q(sb.from('attendees').select('*').eq('event_id', eventId)),
+      q(sb.from('session_types').select('*').eq('event_id', eventId)),
+      q(sb.from('tags').select('*').eq('event_id', eventId)),
+      q(sb.from('agenda_settings').select('*').eq('event_id', eventId).limit(1).maybeSingle()),
+      q(sb.from('documents').select('*').eq('event_id', eventId)),
+      q(sb.from('announcements').select('*').eq('event_id', eventId).order('created_at', { ascending: false })),
+    ]);
+    const attIds = (atData || []).map(a => a.id);
+    const suData = attIds.length ? await q(sb.from('session_signups').select('*').in('attendee_id', attIds)) : [];
     const event = evData ? { name: evData.name, date: evData.date || '', endDate: evData.end_date || '', location: evData.location || '', description: evData.description || '' } : null;
     const ticketTypes = evData?.ticket_types || [];
     const tracks = evData?.tracks || [];
-    // Load speakers
-    const { data: spData } = await sb.from('speakers').select('*').eq('event_id', eventId);
     const speakers = (spData || []).map(s => ({
       id: s.id, name: s.name, title: s.title, org: s.org, email: s.email,
       bio: s.bio, photo: s.photo, color: s.color, social: s.social || {}
     }));
-    // Load sessions
-    const { data: ssData } = await sb.from('sessions').select('*').eq('event_id', eventId);
     const sessions = (ssData || []).map(s => ({
       id: s.id, title: s.title, description: s.description, track: s.track,
       startTime: s.start_time?.slice(0, 5) || '', endTime: s.end_time?.slice(0, 5) || '',
@@ -173,37 +184,22 @@ const loadAcctData = async (acctId, eventId) => {
       breakoutNum: s.breakout_num || 0, capacity: s.capacity || 0,
       speakers: s.speaker_ids || [], tags: s.tag_ids || [], signups: []
     }));
-    // Load attendees + signups
-    const { data: atData } = await sb.from('attendees').select('*').eq('event_id', eventId);
-    const { data: suData } = await sb.from('session_signups').select('*');
     const attendees = (atData || []).map(a => {
       const sups = (suData || []).filter(s => s.attendee_id === a.id).map(s => s.session_id);
       return { id: a.id, name: a.name, email: a.email, phone: a.phone || '', ticket: a.ticket, checkedIn: a.checked_in || false, signups: sups };
     });
-    // Load session types
-    const { data: stData } = await sb.from('session_types').select('*').eq('event_id', eventId);
     const sTypes = (stData || []).map(t => ({ id: t.id, value: t.value, label: t.label, color: t.color }));
-    // Load tags
-    const { data: tgData } = await sb.from('tags').select('*').eq('event_id', eventId);
     const tags = (tgData || []).map(t => ({ id: t.id, label: t.label, color: t.color }));
-    // Load agenda settings
-    const { data: agData } = await sb.from('agenda_settings').select('*').eq('event_id', eventId).limit(1).single();
     const aC = agData?.colors ? { ...DEFAULT_COLORS, ...agData.colors } : null;
     const aL = agData?.layout ? { ...DEFAULT_LAYOUT, ...agData.layout } : null;
     const aF = agData?.features ? { ...DEFAULT_FEATURES, ...agData.features } : null;
-
-    // Load documents
-    const { data: docData } = await sb.from('documents').select('*').eq('event_id', eventId);
     const documents = (docData || []).map(d => ({ id: d.id, name: d.name, url: d.url || '', type: d.type || 'link', sessionId: d.session_id || null, uploadedBy: d.uploaded_by || '', createdAt: d.created_at }));
-    // Load announcements
-    const { data: annData } = await sb.from('announcements').select('*').eq('event_id', eventId).order('created_at', { ascending: false });
     const announcements = (annData || []).map(a => ({ id: a.id, title: a.title, body: a.body || '', author: a.author || '', pinned: a.pinned || false, createdAt: a.created_at }));
 
-    // Only return data object if we actually found something
     const hasData = event || speakers.length || sessions.length || attendees.length;
     if (!hasData) return null;
     return { event, speakers, sessions, attendees, sTypes: sTypes.length ? sTypes : null, tags: tags.length ? tags : null, aC, aL, aF, documents, announcements, ticketTypes, tracks };
-  } catch (e) { console.error('loadAcctData error:', e); return null; }
+  } catch (e) { console.error('loadAcctData error:', e); return { error: e }; }
 };
 
 const DEFAULT_SESSION_TYPES = [
@@ -212,35 +208,7 @@ const DEFAULT_SESSION_TYPES = [
   {value:"fireside",label:"Fireside Chat",color:"#E9C46A"},{value:"break",label:"Break / Social",color:"#6B7280"},
   {value:"lightning",label:"Lightning Talk",color:"#EF233C"},
 ];
-const DEFAULT_TAGS = [{id:"tag1",label:"AI/ML",color:"#00BE99"},{id:"tag2",label:"Design",color:"#0096C7"},{id:"tag3",label:"Ethics",color:"#E63946"},{id:"tag4",label:"DevOps",color:"#2DC653"},{id:"tag5",label:"Leadership",color:"#E9C46A"}];
-const SEED_SPEAKERS = [
-  {id:"s1",name:"Dr. Amara Chen",title:"Chief Research Scientist",org:"QuantumAI Labs",email:"amara@quantumai.io",bio:"Pioneer in quantum machine learning.",photo:null,color:"#00BE99",social:{twitter:"",linkedin:"",website:"",youtube:"",instagram:"",facebook:"",tiktok:"",github:""}},
-  {id:"s2",name:"Marcus Okafor",title:"Senior Ethics Researcher",org:"AI Ethics Foundation",email:"marcus@aief.org",bio:"Author of 'Code With Conscience'.",photo:null,color:"#7B2CBF",social:{twitter:"",linkedin:"",website:"",youtube:"",instagram:"",facebook:"",tiktok:"",github:""}},
-  {id:"s3",name:"Lina Vasquez",title:"Design Systems Director",org:"Figma",email:"lina@figma.com",bio:"Scalable design infrastructure leader.",photo:null,color:"#0096C7",social:{twitter:"",linkedin:"",website:"",youtube:"",instagram:"",facebook:"",tiktok:"",github:""}},
-  {id:"s4",name:"Raj Patel",title:"VP of Engineering",org:"CloudScale",email:"raj@cloudscale.dev",bio:"Cloud-native developer tools.",photo:null,color:"#2DC653",social:{twitter:"",linkedin:"",website:"",youtube:"",instagram:"",facebook:"",tiktok:"",github:""}},
-  {id:"s5",name:"Sofia Müller",title:"Head of Product",org:"DataPipe",email:"sofia@datapipe.io",bio:"B2B SaaS product leader.",photo:null,color:"#E63946",social:{twitter:"",linkedin:"",website:"",youtube:"",instagram:"",facebook:"",tiktok:"",github:""}},
-  {id:"s6",name:"James Wright",title:"CTO",org:"NeuralForge",email:"james@neuralforge.ai",bio:"Deep learning infrastructure architect.",photo:null,color:"#F77F00",social:{twitter:"",linkedin:"",website:"",youtube:"",instagram:"",facebook:"",tiktok:"",github:""}},
-];
-const SEED_SESSIONS = [
-  {id:"ss1",title:"Opening Keynote: The Quantum Frontier",description:"Where quantum computing meets practical AI.",track:"Main Stage",startTime:"09:00",endTime:"10:00",date:"2026-03-15",speakers:["s1"],type:"keynote",room:"Grand Ballroom",tags:["tag1"],breakoutNum:0,signups:[]},
-  {id:"ss2",title:"Ethics in the Age of AGI",description:"Panel on responsible AI governance.",track:"Main Stage",startTime:"10:15",endTime:"11:15",date:"2026-03-15",speakers:["s2"],type:"panel",room:"Grand Ballroom",tags:["tag3"],breakoutNum:1,signups:[]},
-  {id:"ss3",title:"Design Systems at Scale",description:"Hands-on workshop for token-based design systems.",track:"Workshop",startTime:"10:15",endTime:"12:15",date:"2026-03-15",speakers:["s3"],type:"workshop",room:"Room 201",tags:["tag2"],breakoutNum:1,capacity:5,signups:[]},
-  {id:"ss4",title:"Cloud-Native Architecture",description:"Deep dive into microservices and serverless.",track:"Technical",startTime:"10:15",endTime:"11:15",date:"2026-03-15",speakers:["s4"],type:"talk",room:"Room 102",tags:["tag4"],breakoutNum:1,signups:[]},
-  {id:"ss5",title:"Networking Lunch",description:"Connect with attendees and speakers.",track:"Main Stage",startTime:"12:30",endTime:"13:30",date:"2026-03-15",speakers:[],type:"break",room:"Atrium",tags:[],breakoutNum:0,signups:[]},
-  {id:"ss6",title:"Fireside Chat: Future of Work",description:"AI's impact on the workplace.",track:"Main Stage",startTime:"13:30",endTime:"14:30",date:"2026-03-15",speakers:["s1","s2"],type:"fireside",room:"Grand Ballroom",tags:["tag1","tag3","tag5"],breakoutNum:2,signups:[]},
-  {id:"ss7",title:"Advanced Component Architecture",description:"Building resilient component libraries.",track:"Workshop",startTime:"13:30",endTime:"15:30",date:"2026-03-15",speakers:["s3","s4"],type:"workshop",room:"Room 201",tags:["tag2","tag4"],breakoutNum:2,capacity:2,signups:[]},
-  {id:"ss8",title:"Data Pipeline Optimization",description:"Real-time data processing at scale.",track:"Technical",startTime:"13:30",endTime:"14:30",date:"2026-03-15",speakers:["s5"],type:"talk",room:"Room 102",tags:["tag4"],breakoutNum:2,signups:[]},
-  {id:"ss9",title:"Deep Learning Infrastructure",description:"GPU clusters, training pipelines, and model serving.",track:"Technical",startTime:"15:00",endTime:"16:00",date:"2026-03-15",speakers:["s6"],type:"talk",room:"Room 102",tags:["tag1"],breakoutNum:0,signups:[]},
-  {id:"ss10",title:"Closing Panel: What's Next",description:"Industry leaders discuss the road ahead.",track:"Main Stage",startTime:"16:15",endTime:"17:00",date:"2026-03-15",speakers:["s1","s2","s5","s6"],type:"panel",room:"Grand Ballroom",tags:["tag1","tag5"],breakoutNum:0,signups:[]},
-];
-const SEED_ATTENDEES = [
-  {id:"a1",name:"Jordan Patel",email:"jordan@startup.io",ticket:"VIP",checkedIn:true,phone:"",signups:["ss1","ss3","ss6","ss10"]},
-  {id:"a2",name:"Sofia M.",email:"sofia@techberlin.de",ticket:"General",checkedIn:false,phone:"",signups:["ss1","ss2","ss3","ss8"]},
-  {id:"a3",name:"Kai Tanaka",email:"kai@devtokyo.jp",ticket:"VIP",checkedIn:true,phone:"",signups:["ss1","ss4","ss7","ss9"]},
-  {id:"a4",name:"Priya Sharma",email:"priya@uxlabs.in",ticket:"General",checkedIn:false,phone:"",signups:["ss1","ss3","ss6","ss7"]},
-  {id:"a5",name:"Alex Rivera",email:"alex@creative.co",ticket:"Student",checkedIn:false,phone:"",signups:["ss2","ss3","ss6","ss10"]},
-];
-const SEED_EVENT = {name:"TechForward Summit 2026",date:"2026-03-15",endDate:"2026-03-15",location:"Austin Convention Center, TX",description:"Annual conference exploring AI, quantum computing, and sustainable tech."};
+const EMPTY_EVENT = {name:"",date:"",endDate:"",location:"",description:""};
 const DEFAULT_COLORS = {bg:"#FFFFFF",surface:"#FFFFFF",surface2:"#F4F4F5",border:"#E4E4E7",text:"#09090B",textDim:"#52525B",accent:"#18181B",accent2:"#2563EB",fontBody:"'Geist',sans-serif",fontDisplay:"'Geist',sans-serif"};
 const DEFAULT_LAYOUT = {layoutMode:'linear',cardStyle:'minimal',borderRadius:'soft',density:'normal',headerAlign:'left',maxWidth:'900px',padding:'32px',maxColumns:3};
 const DEFAULT_FEATURES = {showHeader:true,showFooter:true,showDescription:true,showSpeakers:true,showType:true,showTrack:true,showRoom:true,showDateHeaders:true,showEventDesc:true,accentBorder:false,enablePopouts:false,enableSignups:false,showSearch:true,showSort:true,showTagFilter:true,footerText:'Powered by Eventide'};
@@ -256,16 +224,6 @@ const COLOR_PRESETS = {
   ocean:{bg:"#0A1628",surface:"#0F2240",surface2:"#153060",border:"#1E4080",text:"#E0F0FF",textDim:"#7EB8E0",accent:"#00D4FF",accent2:"#FF8A50"},
 };
 
-// Default owner account + demo client account
-const SEED_ACCOUNTS_LIST = [
-  {id:"acct-owner",name:"Platform Owner",users:[{id:"u-owner",email:"owner@eventide.io",password:"owner123",name:"Platform Owner",role:"owner"}]},
-  {id:"acct-demo",name:"TechForward Inc.",users:[
-    {id:"u-admin",email:"admin@eventide.io",password:"admin123",name:"Admin User",role:"admin"},
-    {id:"u-editor",email:"editor@eventide.io",password:"editor123",name:"Editor User",role:"editor"},
-    {id:"u-speaker",email:"amara@quantumai.io",password:"speaker123",name:"Dr. Amara Chen",role:"speaker",speakerId:"s1"},
-    {id:"u-att1",email:"attendee@eventide.io",password:"attendee123",name:"Demo Attendee",role:"attendee"},
-  ]},
-];
 
 const I={
   dashboard:<svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>,
@@ -358,7 +316,7 @@ body{font-family:var(--font);font-size:14px;line-height:1.5;background:var(--bg)
 .fg{margin-bottom:16px}.fl{display:block;font-size:13px;font-weight:500;color:var(--t1);margin-bottom:6px}
 .fi,.fsel,.fta{width:100%;height:36px;padding:0 12px;background:var(--s1);border:1px solid var(--b2);border-radius:var(--rs);color:var(--t1);font-family:var(--font);font-size:14px;outline:none;transition:border-color .15s,box-shadow .15s}
 .fi::placeholder,.fta::placeholder{color:var(--ph)}
-.fi:focus,.fsel:focus,.fta:focus{border-color:var(--focus);box-shadow:0 0 0 3px var(--ring)}.fta{height:auto;min-height:80px;padding:8px 12px;resize:vertical}.fsel{cursor:pointer}
+.fi:focus,.fsel:focus,.fta:focus{border-color:var(--focus);box-shadow:0 0 0 3px var(--ring)}.fta{height:auto;min-height:80px;padding:8px 12px;resize:vertical}.fsel{cursor:pointer;appearance:none;-webkit-appearance:none;padding-right:32px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2371717A' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:12px}
 .frow{display:flex;gap:12px}.frow>*{flex:1;min-width:0}
 .factions{display:flex;gap:8px;justify-content:flex-end;margin-top:20px;padding-top:16px;border-top:1px solid var(--b1)}
 .mo{position:fixed;inset:0;background:var(--overlay);display:flex;align-items:center;justify-content:center;z-index:100;animation:fadeIn .15s;padding:16px}
@@ -468,6 +426,7 @@ function LoginScreen({accountsList, onLogin, onRegister}) {
   const [regName,setRegName]=useState('');const [regEmail,setRegEmail]=useState('');const [regPhone,setRegPhone]=useState('');
   const [regPw,setRegPw]=useState('');const [regPw2,setRegPw2]=useState('');
   const submit=()=>{
+    if(!accountsList.length){setErr('Eventide could not reach its database. Check the Supabase connection and try again.');return;}
     for(const acct of accountsList){const u=acct.users.find(x=>x.email===email&&x.password===pw);if(u){onLogin(u,acct);return;}}
     setErr('Invalid email or password');
   };
@@ -478,7 +437,7 @@ function LoginScreen({accountsList, onLogin, onRegister}) {
     for(const acct of accountsList){if(acct.users.find(x=>x.email===regEmail)){setErr('Email already registered');return;}}
     onRegister({name:regName,email:regEmail,phone:regPhone,password:regPw});
   };
-  const demos=[['Owner','owner@eventide.io','owner123'],['Admin','admin@eventide.io','admin123'],['Speaker','amara@quantumai.io','speaker123'],['Attendee','attendee@eventide.io','attendee123']];
+  const demos=[['Admin','admin@eventide.io','admin123'],['Editor','editor@eventide.io','editor123'],['Attendee','attendee@eventide.io','attendee123']];
   const fillDemo=(e,p)=>{setMode('login');setEmail(e);setPw(p);setErr('')};
   const brand=<div className="login-brand"><span className="login-mark" aria-hidden="true">E</span>Eventide</div>;
   const side=<aside className="login-side" aria-labelledby="demo-h">
@@ -486,7 +445,6 @@ function LoginScreen({accountsList, onLogin, onRegister}) {
     <div className="demo-list">{demos.map(([r,e,p])=><button key={r} type="button" className="demo-row" onClick={()=>fillDemo(e,p)}>
       <span className="dr-role">{r}</span><span className="dr-cred"><span>{e}</span><span>/ {p}</span></span><span className="dr-go" aria-hidden="true">Use</span>
     </button>)}</div>
-    <div className="demo-note">TechForward Summit 2026 · Austin Convention Center, TX</div>
   </aside>;
   if(mode==='register') return <div className="login-wrap"><div className="login-shell"><form className="login-card" onSubmit={e=>{e.preventDefault();doRegister()}} noValidate>
     {brand}<h1 className="login-sub">Attendee Registration</h1><p className="login-lede">Create an account to browse the agenda and build your schedule.</p>
@@ -892,7 +850,7 @@ function SessionsPage({sessions,speakers,setSessions,sTypes,tags,tracks,doSave,d
     <div style={{display:'flex',gap:12,marginBottom:20,flexWrap:'wrap',alignItems:'center',justifyContent:'space-between'}}>
       <div style={{display:'flex',gap:12,flexWrap:'wrap',alignItems:'center',minWidth:0}}>
         <div className="chips" role="group" aria-label="Filter by track">{trackFilters.map(t=><button key={t} type="button" aria-pressed={fT===t} className={`chip${fT===t?' on':''}`} onClick={()=>setFT(t)}>{t!=='all'&&<i style={{background:trackColor(t)||'var(--t3)'}}/>}{t==='all'?'All Tracks':t}</button>)}</div>
-        <select className="fsel" aria-label="Filter by type" value={fTy} onChange={e=>setFTy(e.target.value)} style={{width:'auto',height:28,fontSize:12,padding:'0 8px',borderRadius:999}}>{['all',...sTypes.map(t=>t.value)].map(t=>{const st=sTypes.find(x=>x.value===t);return <option key={t} value={t}>{t==='all'?'All Types':st?.label||t}</option>})}</select>
+        <select className="fsel" aria-label="Filter by type" value={fTy} onChange={e=>setFTy(e.target.value)} style={{width:'auto',height:28,fontSize:12,paddingLeft:12,borderRadius:999}}>{['all',...sTypes.map(t=>t.value)].map(t=>{const st=sTypes.find(x=>x.value===t);return <option key={t} value={t}>{t==='all'?'All Types':st?.label||t}</option>})}</select>
       </div>
       <div className="tabs" role="tablist" aria-label="View">{[['list','List',I.list],['timeline','Timeline',I.grid]].map(([k,l,ic])=><button key={k} type="button" role="tab" aria-selected={view===k} className={`tab${view===k?' act':''}`} onClick={()=>setView(k)}>{ic}{l}</button>)}</div>
     </div>
@@ -1423,16 +1381,16 @@ function DocumentsPage({documents,setDocuments,sessions,doSave,curUser,isAdmin})
 // ═══ APP ═══
 export default function App(){
   const[curUser,setCurUser]=useState(null);const[curAcct,setCurAcct]=useState(null);
-  const[accountsList,setAccountsList]=useState(SEED_ACCOUNTS_LIST);
+  const[accountsList,setAccountsList]=useState([]);const[dataLoading,setDataLoading]=useState(false);const[loadError,setLoadError]=useState(false);const loadErrorRef=useRef(false);
   const[loaded,setLoaded]=useState(false);const[toast,setToast]=useState('');const[page,setPage]=useState('dashboard');
-  const[event,setEvent]=useState(SEED_EVENT);const[speakers,setSpeakers]=useState(SEED_SPEAKERS);
-  const[sessions,setSessions]=useState(SEED_SESSIONS);const[attendees,setAttendees]=useState(SEED_ATTENDEES);
-  const[sTypes,setSTypes]=useState(DEFAULT_SESSION_TYPES);const[tags,setTags]=useState(DEFAULT_TAGS);
+  const[event,setEvent]=useState(EMPTY_EVENT);const[speakers,setSpeakers]=useState([]);
+  const[sessions,setSessions]=useState([]);const[attendees,setAttendees]=useState([]);
+  const[sTypes,setSTypes]=useState(DEFAULT_SESSION_TYPES);const[tags,setTags]=useState([]);
   const[aC,setAC]=useState(DEFAULT_COLORS);const[aL,setAL]=useState(DEFAULT_LAYOUT);const[aF,setAF]=useState(DEFAULT_FEATURES);
   const[sidebarOpen,setSidebarOpen]=useState(false);const[openNewSession,setOpenNewSession]=useState(false);const[theme,setTheme]=useTheme();
   const[announcements,setAnnouncements]=useState([]);
-  const[ticketTypes,setTicketTypes]=useState([{id:'tt-1',label:'VIP',color:'#00BE99'},{id:'tt-2',label:'General',color:'#7B2CBF'},{id:'tt-3',label:'Student',color:'#0096C7'}]);
-  const[tracks,setTracks]=useState([{id:'tr-1',label:'Main Stage',color:'#00BE99'},{id:'tr-2',label:'Workshop',color:'#F59E0B'},{id:'tr-3',label:'Technical',color:'#3B82F6'}]);
+  const[ticketTypes,setTicketTypes]=useState([]);
+  const[tracks,setTracks]=useState([]);
   const[documents,setDocuments]=useState([]);
   const[eventsList,setEventsList]=useState([]);
   const[curEventId,setCurEventId]=useState('');
@@ -1443,7 +1401,7 @@ export default function App(){
     if(!curAcct||evId===curEventId)return;
     setSaving(true);
     // Save current event data using ref (always fresh)
-    await saveAcctData(curAcct.id,curEventId,dataRef.current);
+    if(!loadErrorRef.current)await saveAcctData(curAcct.id,curEventId,dataRef.current);
     // Clear state immediately for snappy feel
     setSpeakers([]);setSessions([]);setAttendees([]);setDocuments([]);setAnnouncements([]);
     // Switch
@@ -1464,7 +1422,7 @@ export default function App(){
       await sb.from('events').insert({id:newEvId,account_id:curAcct.id,name,date:date||null,end_date:date||null,location:'',description:''});
     }
     // Save current event before switching
-    await saveAcctData(curAcct.id,curEventId,dataRef.current);
+    if(!loadErrorRef.current)await saveAcctData(curAcct.id,curEventId,dataRef.current);
     // Update events list
     const { data: evList } = sb ? await sb.from('events').select('*').eq('account_id',curAcct.id).order('date',{ascending:true}) : {data:null};
     setEventsList(evList||[]);
@@ -1486,7 +1444,7 @@ export default function App(){
 
   useEffect(()=>{(async()=>{
     const al=await loadAccounts();
-    const accts=al||SEED_ACCOUNTS_LIST;
+    const accts=al||[];
     if(al)setAccountsList(al);
     // Restore session from localStorage
     try{
@@ -1507,16 +1465,10 @@ export default function App(){
             const evId = (savedEvId && evts.find(e=>e.id===savedEvId)) ? savedEvId : evts[0]?.id;
             if (evId) {
               setCurEventId(evId);
-              const d = await loadAcctData(acct.id, evId);
-              if(d){
-                if(d.event)setEvent(d.event);if(d.speakers?.length)setSpeakers(d.speakers);
-                if(d.sessions?.length)setSessions(d.sessions);if(d.attendees?.length)setAttendees(d.attendees);
-                if(d.sTypes?.length)setSTypes(d.sTypes);if(d.tags?.length)setTags(d.tags);
-                if(d.aC)setAC(d.aC);if(d.aL)setAL(d.aL);if(d.aF)setAF(d.aF);
-                if(d.documents?.length)setDocuments(d.documents);if(d.announcements?.length)setAnnouncements(d.announcements);if(d.ticketTypes?.length)setTicketTypes(d.ticketTypes);if(d.tracks?.length)setTracks(d.tracks);
-              }
+              setDataLoading(true);
+              try{ applyData(await loadAcctData(acct.id, evId)); } finally { setDataLoading(false); }
             }
-            setPage(user.role==='attendee'?'my-schedule':user.role==='speaker'?'my-schedule':'dashboard');
+            setPage(user.role==='attendee'||user.role==='speaker'?'my-schedule':user.role==='owner'&&!evts.length?'accounts':'dashboard');
           } else { localStorage.removeItem('eventide_session'); }
         } else { localStorage.removeItem('eventide_session'); }
       }
@@ -1524,25 +1476,20 @@ export default function App(){
     setLoaded(true);
   })()},[]);
 
+  const applyData=(d)=>{
+    if(d?.error){loadErrorRef.current=true;setLoadError(true);return;}
+    loadErrorRef.current=false;setLoadError(false);
+    setEvent(d?.event||EMPTY_EVENT);setSpeakers(d?.speakers||[]);setSessions(d?.sessions||[]);setAttendees(d?.attendees||[]);
+    setSTypes(d?.sTypes?.length?d.sTypes:DEFAULT_SESSION_TYPES);setTags(d?.tags||[]);
+    if(d?.aC)setAC(d.aC);if(d?.aL)setAL(d.aL);if(d?.aF)setAF(d.aF);
+    setDocuments(d?.documents||[]);setAnnouncements(d?.announcements||[]);setTicketTypes(d?.ticketTypes||[]);setTracks(d?.tracks||[]);
+  };
   const loadAcct=useCallback(async(acct,evId)=>{
     const effectiveEvId = evId || curEventId;
     if (!effectiveEvId) return;
-    // Without Supabase there is nothing to load: keep the in-memory seed data.
-    if (!sb) return;
-    const d=await loadAcctData(acct.id, effectiveEvId);if(d){
-    if(d.event)setEvent(d.event); else setEvent({name:'',date:'',endDate:'',location:'',description:''});
-    setSpeakers(d.speakers||[]);setSessions(d.sessions||[]);setAttendees(d.attendees||[]);
-    if(d.sTypes?.length)setSTypes(d.sTypes); else setSTypes(DEFAULT_SESSION_TYPES);
-    if(d.tags?.length)setTags(d.tags); else setTags([]);
-    if(d.aC)setAC(d.aC);if(d.aL)setAL(d.aL);if(d.aF)setAF(d.aF);
-    setDocuments(d.documents||[]);setAnnouncements(d.announcements||[]);
-    if(d.ticketTypes?.length)setTicketTypes(d.ticketTypes);if(d.tracks?.length)setTracks(d.tracks);
-  } else {
-    // New/empty event — reset all state
-    setEvent({name:'',date:'',endDate:'',location:'',description:''});
-    setSpeakers([]);setSessions([]);setAttendees([]);setSTypes(DEFAULT_SESSION_TYPES);setTags([]);
-    setDocuments([]);setAnnouncements([]);
-  }},[curEventId]);
+    setDataLoading(true);
+    try{ applyData(await loadAcctData(acct.id, effectiveEvId)); } finally { setDataLoading(false); }
+  },[curEventId]);
 
   const doSaveAccts=useCallback(()=>{saveAccounts(accountsList);flash()},[accountsList]);
   const flash=()=>{setToast('Saved!');setTimeout(()=>setToast(''),1500)};
@@ -1554,7 +1501,7 @@ export default function App(){
   const[saving,setSaving]=useState(false);
   const doSave=useCallback(()=>{setSaveCount(c=>c+1)},[]);
   useEffect(()=>{
-    if(saveCount===0||!curAcct||!curEventId)return;
+    if(saveCount===0||!curAcct||!curEventId||loadError)return;
     const d=dataRef.current;
     setSaving(true);
     saveAcctData(curAcct.id,curEventId,d).then(()=>{
@@ -1569,12 +1516,11 @@ export default function App(){
     const { data: evList } = sb ? await sb.from('events').select('*').eq('account_id', acct.id).order('date', { ascending: true }) : { data: null };
     const evts = evList || [];
     setEventsList(evts);
-    const evId = evts[0]?.id || ('ev-'+acct.id);
+    const evId = evts[0]?.id || '';
     setCurEventId(evId);
-    localStorage.setItem('eventide_curEventId', evId);
-    loadAcct(acct, evId);
+    if(evId){localStorage.setItem('eventide_curEventId', evId);loadAcct(acct, evId);}else applyData(null);
     try{localStorage.setItem('eventide_session',JSON.stringify({userId:user.id,acctId:acct.id}))}catch(e){}
-    setPage(user.role==='attendee'?'my-schedule':user.role==='speaker'?'my-schedule':'dashboard')};
+    setPage(user.role==='attendee'||user.role==='speaker'?'my-schedule':user.role==='owner'&&!evts.length?'accounts':'dashboard')};
   const handleLogout=()=>{setCurUser(null);setCurAcct(null);setPage('dashboard');setSidebarOpen(false);try{localStorage.removeItem('eventide_session')}catch(e){}};
 
   useEffect(()=>{if(curAcct)setAccountsList(p=>p.map(a=>a.id===curAcct.id?curAcct:a))},[curAcct]);
@@ -1645,7 +1591,8 @@ export default function App(){
         <ThemeToggle theme={theme} setTheme={setTheme}/><button className="btn btn-s btn-sm" style={{width:'100%',marginTop:8}} onClick={handleLogout}>{I.logout}<span>Sign Out</span></button>
       </div>
     </nav>
-    <main className="mn">
+    <main className="mn" aria-busy={dataLoading}>
+      {dataLoading?<div className="panel-empty" role="status" style={{padding:"64px 20px"}}>Loading event data…</div>:loadError?<div className="panel" role="alert"><div className="panel-empty" style={{padding:"48px 20px"}}><div style={{fontSize:15,fontWeight:600,color:"var(--t1)",marginBottom:4}}>Couldn't load this event</div><div style={{marginBottom:16}}>Eventide couldn't reach the database. Nothing has been changed; editing is paused until the event loads.</div><button className="btn btn-p" onClick={()=>loadAcct(curAcct,curEventId)}>Try again</button></div></div>:<>
       {page==='dashboard'&&<DashboardPage onNewSession={()=>{setOpenNewSession(true);setPage('sessions')}} tracks={tracks} speakers={speakers} sessions={sessions} attendees={attendees} sTypes={sTypes} event={event} announcements={announcements} ticketTypes={ticketTypes}/>}
       {page==='sessions'&&<SessionsPage autoNew={openNewSession} onAutoNewDone={()=>setOpenNewSession(false)} sessions={sessions} speakers={speakers} setSessions={setSessions} sTypes={sTypes} tags={tags} tracks={tracks} doSave={doSave} documents={documents} setDocuments={setDocuments} attendees={attendees}/>}
       {page==='speakers'&&<SpeakersPage speakers={speakers} sessions={sessions} setSpeakers={setSpeakers} sTypes={sTypes} doSave={doSave}/>}
@@ -1664,6 +1611,7 @@ export default function App(){
       {page==='my-profile'&&<AttendeeProfilePage curUser={curUser} acct={curAcct} setAcct={setCurAcct} setCurUser={setCurUser} doSave={doSave}/>}
       {page==='speaker-sessions'&&<SpeakerSessionsPage sessions={sessions} speakers={speakers} setSessions={setSessions} sTypes={sTypes} tags={tags} tracks={tracks} doSave={doSave} curUser={curUser} attendees={attendees} documents={documents} setDocuments={setDocuments}/>}
       {page==='speaker-profile'&&<ProfilePage curUser={curUser} acct={curAcct} setAcct={setCurAcct} setCurUser={setCurUser} doSave={doSave}/>}
+      </>}
     </main></div>
   </>;
 }
