@@ -34,12 +34,12 @@ await shot('C', async () => {
   await clickOn(p, M.getByText('ocean', { exact: true }), 600, .5, .6, 150); await sleep(1400);
 });
 
-// D: layout: by room, glass cards.
+// D: layout: by room, pill corners. (Card style and density are not applied in by-room mode.)
 await shot('D', async () => {
   await sleep(300);
   await clickOn(p, M.getByText('Layout', { exact: true }), 700, .5, .5, 120); await sleep(700);
   await clickOn(p, M.getByText('By room', { exact: true }), 700, .5, .6, 150); await sleep(1300);
-  await clickOn(p, M.getByText('Glass', { exact: true }), 600, .5, .6, 150); await sleep(1500);
+  await clickOn(p, M.getByText('Pill', { exact: true }), 600, .5, .6, 150); await sleep(1500);
 });
 
 // E: the feature toggles, then the live embed code.
