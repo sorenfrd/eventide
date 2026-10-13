@@ -26,20 +26,23 @@ await shot('B', async () => {
 });
 await p.keyboard.press('Escape'); await sleep(400);
 
-// C: Agenda Builder, colour presets.
+// C: Agenda Builder colour presets: Midnight, back to Eventide, then Night (the rest of the shots stay on Night).
 await clickOn(p, nav('Agenda Builder'), 700); await sleep(1200);
 await shot('C', async () => {
   await sleep(500);
   await clickOn(p, M.getByText('midnight', { exact: true }), 900, .5, .6, 150); await sleep(1300);
-  await clickOn(p, M.getByText('ocean', { exact: true }), 600, .5, .6, 150); await sleep(1400);
+  await clickOn(p, M.getByText('eventide', { exact: true }), 600, .5, .6, 150); await sleep(1200);
+  await clickOn(p, M.getByText('night', { exact: true }), 600, .5, .6, 150); await sleep(1400);
 });
 
-// D: layout: by room, pill corners. (Card style and density are not applied in by-room mode.)
+// D: layout on the agenda itself: glass cards, sharp corners, then compact and spacious density.
 await shot('D', async () => {
   await sleep(300);
   await clickOn(p, M.getByText('Layout', { exact: true }), 700, .5, .5, 120); await sleep(700);
-  await clickOn(p, M.getByText('By room', { exact: true }), 700, .5, .6, 150); await sleep(1300);
-  await clickOn(p, M.getByText('Pill', { exact: true }), 600, .5, .6, 150); await sleep(1500);
+  await clickOn(p, M.getByText('Glass', { exact: true }), 700, .5, .6, 150); await sleep(1300);
+  await clickOn(p, M.getByText('Sharp', { exact: true }), 600, .5, .6, 150); await sleep(1300);
+  await clickOn(p, M.getByRole('button', { name: 'Compact' }), 600, .5, .6, 150); await sleep(1200);
+  await clickOn(p, M.getByRole('button', { name: 'Spacious' }), 500, .5, .6, 150); await sleep(1500);
 });
 
 // E: the feature toggles, then the live embed code.

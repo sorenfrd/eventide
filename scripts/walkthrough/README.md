@@ -24,9 +24,9 @@ numpy and Pillow.
 4. **Composite:** `python3 scripts/walkthrough/composite.py /tmp/walk /tmp/walk/walkthrough.mp4 27`
    draws the cursor, moves the camera only while the cursor travels and holds it still otherwise, crossfades the shots (the last wraps into the first)
    and encodes h264 High 4.0 at 30 fps, 1280x800.
-5. **Still:** `ffmpeg -ss 16.6 -i walkthrough.mp4 -frames:v 1 still.png`, saved as webp at quality 82.
+5. **Still:** `ffmpeg -ss 25.0 -i walkthrough.mp4 -frames:v 1 still.png`, saved as webp at quality 82.
 
 The shots, in order: the dashboard switching days; the sessions list opening a session
-for editing; the Agenda Builder's colour presets; its layout (by room, glass cards); the
+for editing; the Agenda Builder's colour presets (Midnight, Eventide, Night); its layout (glass cards, sharp corners, compact then spacious density); the
 feature toggles and the live embed code; then the attendee signing in, registering for a
 session and seeing it on their schedule.
