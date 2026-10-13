@@ -108,9 +108,28 @@ class Shot:
         return fr
 shots=[Shot(n) for n in 'ABCDEF']
 A,B,C,D,E,F=shots
-# The camera stays locked at 1x. A slow continuous zoom made the sharp cursor shimmer
-# against the resampling background in playback, so the footage is shown as recorded.
-for s in shots: s.keys=[(0,1280,800,1),(s.dur,1280,800,1)]
+# Camera: it moves only while the cursor is travelling (or a page is changing) and holds
+# perfectly still otherwise, so hold frames are identical and nothing shimmers. A slow
+# continuous zoom made the cursor appear to vibrate in playback.
+def cam_keys(start, moves):
+    keys=[(0,)+start]; cur=start
+    for t0,t1,to in moves:
+        keys.append((t0,)+cur); keys.append((t1,)+to); cur=to
+    return keys
+c=A.downs[0]
+A.keys=cam_keys((1280,800,1),[(c-1.0,c-0.1,(1400,980,1.4))])
+c=B.downs[0]
+B.keys=cam_keys((1280,800,1),[(c-0.8,c-0.1,(1280,790,1.13))])
+c1,c2=C.downs
+C.keys=cam_keys((1280,800,1),[(c1-0.8,c1-0.1,(1480,800,1.2))])
+c1,c2,c3=D.downs
+D.keys=cam_keys((1480,800,1.2),[(c1-0.6,c1-0.1,(1480,850,1.22)),(c3-0.5,c3-0.1,(1480,900,1.22)),(c3+0.15,c3+0.9,(1660,920,1.36))])
+c1,c2,c3=E.downs
+E.keys=cam_keys((1660,920,1.36),[(c1-0.6,c1-0.1,(1480,930,1.2)),(c2-0.7,c2-0.1,(1560,900,1.3)),(c3-0.7,c3-0.1,(1620,950,1.4))])
+f1,f2,f3,f4=F.downs
+F.keys=cam_keys((1330,775,1.2),[(f1+0.2,f1+0.9,(1280,800,1)),(f2-0.7,f2-0.1,(1400,760,1.18)),(f3-0.8,f3-0.1,(1450,760,1.3)),(f4-0.7,f4-0.1,(1300,720,1.22))])
+for s in shots:
+    assert all(a[0]<=b[0] for a,b in zip(s.keys,s.keys[1:])), s.keys
 ff=subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(FPS),'-i','-',
   '-c:v','libx264','-preset','slow','-crf',CRF,'-pix_fmt','yuv420p','-profile:v','high','-level','4.0','-tune','animation','-movflags','+faststart','-an',OUT],stdin=subprocess.PIPE)
 sm=lambda k:k*k*(3-2*k)
