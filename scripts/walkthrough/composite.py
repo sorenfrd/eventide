@@ -111,25 +111,45 @@ A,B,C,D,E,F=shots
 # Camera: it moves only while the cursor is travelling (or a page is changing) and holds
 # perfectly still otherwise, so hold frames are identical and nothing shimmers. A slow
 # continuous zoom made the cursor appear to vibrate in playback.
-def cam_keys(start, moves):
+# Each move is (t_start, t_end, target camera, click index or None). When a click index
+# is given, the target framing is shifted so that click lands well inside the frame.
+MARGIN=170
+def fit(cam, pt):
+    cx,cy,z=cam; w,h=SW/z,SH/z
+    x0=min(max(cx-w/2,0),SW-w); y0=min(max(cy-h/2,0),SH-h)
+    if pt[0]<x0+MARGIN: x0=pt[0]-MARGIN
+    if pt[0]>x0+w-MARGIN: x0=pt[0]+MARGIN-w
+    if pt[1]<y0+MARGIN: y0=pt[1]-MARGIN
+    if pt[1]>y0+h-MARGIN: y0=pt[1]+MARGIN-h
+    x0=min(max(x0,0),SW-w); y0=min(max(y0,0),SH-h)
+    return (x0+w/2, y0+h/2, z)
+def cam_keys(s, start, moves):
     keys=[(0,)+start]; cur=start
-    for t0,t1,to in moves:
+    for t0,t1,to,ci in moves:
+        if ci is not None: to=fit(to, s.pos(s.downs[ci]))
         keys.append((t0,)+cur); keys.append((t1,)+to); cur=to
     return keys
+def check(s, name):
+    for i,d in enumerate(s.downs):
+        cx,cy,z=s.cam(d); w,h=SW/z,SH/z; x0=min(max(cx-w/2,0),SW-w); y0=min(max(cy-h/2,0),SH-h)
+        x,y=s.pos(d); inside = x0+MARGIN*0.5<=x<=x0+w-MARGIN*0.5 and y0+MARGIN*0.5<=y<=y0+h-MARGIN*0.5
+        print(f'{name} click {i} at ({x:.0f},{y:.0f}) zoom {z:.2f} view x {x0:.0f}-{x0+w:.0f} y {y0:.0f}-{y0+h:.0f}', 'OK' if inside else 'OUT OF FRAME')
+        assert inside
 c=A.downs[0]
-A.keys=cam_keys((1280,800,1),[(c-1.0,c-0.1,(1400,980,1.4))])
+A.keys=cam_keys(A,(1280,800,1),[(c-1.0,c-0.1,(1400,980,1.4),0)])
 c=B.downs[0]
-B.keys=cam_keys((1280,800,1),[(c-0.8,c-0.1,(1280,790,1.13))])
+B.keys=cam_keys(B,(1280,800,1),[(c-0.8,c-0.1,(1280,790,1.13),0)])
 c1,c2,c3=C.downs
-C.keys=cam_keys((1280,800,1),[(c1-0.8,c1-0.1,(1480,800,1.2))])
+C.keys=cam_keys(C,(1280,800,1),[(c1-0.8,c1-0.1,(1480,800,1.2),0),(c2-0.5,c2-0.1,(1480,800,1.2),1),(c3-0.5,c3-0.1,(1480,800,1.2),2)])
 c1,c2,c3,c4,c5=D.downs
-D.keys=cam_keys((1480,800,1.2),[(c1-0.6,c1-0.1,(1480,850,1.22)),(c5-0.4,c5-0.1,(1480,900,1.22)),(c5+0.15,c5+0.9,(1660,920,1.36))])
+D.keys=cam_keys(D,(1480,800,1.2),[(c1-0.6,c1-0.1,(1480,850,1.22),0),(c2-0.6,c2-0.1,(1480,850,1.22),1),(c3-0.5,c3-0.1,(1480,850,1.22),2),(c4-0.5,c4-0.1,(1480,900,1.22),3),(c5-0.4,c5-0.1,(1480,900,1.22),4),(c5+0.15,c5+0.9,(1660,920,1.36),None)])
 c1,c2,c3=E.downs
-E.keys=cam_keys((1660,920,1.36),[(c1-0.6,c1-0.1,(1480,930,1.2)),(c2-0.7,c2-0.1,(1560,900,1.3)),(c3-0.7,c3-0.1,(1620,950,1.4))])
+E.keys=cam_keys(E,(1660,920,1.36),[(c1-0.6,c1-0.1,(1480,930,1.2),0),(c2-0.7,c2-0.1,(1560,900,1.3),1),(c3-0.7,c3-0.1,(1620,950,1.4),2)])
 f1,f2,f3,f4=F.downs
-F.keys=cam_keys((1330,775,1.2),[(f1+0.2,f1+0.9,(1280,800,1)),(f2-0.7,f2-0.1,(1400,760,1.18)),(f3-0.8,f3-0.1,(1450,760,1.3)),(f4-0.7,f4-0.1,(1300,720,1.22))])
-for s in shots:
-    assert all(a[0]<=b[0] for a,b in zip(s.keys,s.keys[1:])), s.keys
+F.keys=cam_keys(F,(1330,775,1.2),[(f1-0.8,f1-0.1,(1330,775,1.2),0),(f1+0.2,f1+0.9,(1280,800,1),None),(f2-0.7,f2-0.1,(1400,760,1.18),1),(f3-0.8,f3-0.1,(1450,760,1.3),2),(f4-0.7,f4-0.1,(1300,720,1.22),3)])
+for s,name in zip(shots,'ABCDEF'):
+    assert all(a[0]<=b[0] for a,b in zip(s.keys,s.keys[1:])), (name, s.keys)
+    check(s,name)
 ff=subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(FPS),'-i','-',
   '-c:v','libx264','-preset','slow','-crf',CRF,'-pix_fmt','yuv420p','-profile:v','high','-level','4.0','-tune','animation','-movflags','+faststart','-an',OUT],stdin=subprocess.PIPE)
 sm=lambda k:k*k*(3-2*k)
