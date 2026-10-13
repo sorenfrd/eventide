@@ -103,13 +103,8 @@ class Shot:
             u=t-d
             if 0<=u<0.09: sc=1-0.14*(u/0.09)
             elif 0.09<=u<0.27: sc=0.86+0.14*((u-0.09)/0.18)
-        if ca>0:
-            # motion blur: 4 subsamples across the frame interval
-            NB=10; sub=[P(*s.pos(t-(0.5/FPS)*k/(NB-1))) for k in range(NB)]
-            acc=np.zeros_like(fr); 
-            for (x,y) in sub:
-                f2=fr.copy(); over(f2,x,y,sc*cs,ca); acc+=f2
-            fr=acc/NB
+        # One sharp arrow per frame: a motion-blurred cursor reads as a doubled, jittering arrow.
+        if ca>0: over(fr,*P(*s.pos(t)),sc*cs,ca)
         return fr
 shots=[Shot(n) for n in 'ABCDEF']
 A,B,C,D,E,F=shots
