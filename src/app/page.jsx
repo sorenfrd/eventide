@@ -318,7 +318,7 @@ body{font-family:var(--font);font-size:14px;line-height:1.5;background:var(--bg)
 .bar{height:6px;border-radius:3px;background:var(--s2);overflow:hidden}.bar>i{display:block;height:100%;border-radius:3px}
 .dash-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;align-items:start}
 .rt{position:relative}
-.rt-scroll{overflow:auto;overscroll-behavior:contain}.rt-scroll.busy{max-height:560px}
+.rt-scroll{overflow:auto;overscroll-behavior-x:contain}.rt-scroll.busy{max-height:560px}
 .rt-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 18px 2px}
 .rt-more{display:flex;justify-content:center;padding:10px 18px 16px}
 @media(max-width:900px){.rt::after{content:'';position:absolute;top:0;right:0;bottom:0;width:28px;background:linear-gradient(to right,transparent,var(--s1));pointer-events:none}}
