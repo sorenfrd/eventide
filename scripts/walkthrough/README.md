@@ -22,7 +22,7 @@ numpy and Pillow.
    shot saves screencast frames plus the pointer path. The attendee's sign-up goes to the
    mock; the script prints the writes it absorbed.
 4. **Composite:** `python3 scripts/walkthrough/composite.py /tmp/walk /tmp/walk/walkthrough.mp4 27`
-   draws the cursor, eases the camera, crossfades the shots (the last wraps into the first)
+   draws the cursor, keeps the camera locked at 1x, crossfades the shots (the last wraps into the first)
    and encodes h264 High 4.0 at 30 fps, 1280x800.
 5. **Still:** `ffmpeg -ss 16.6 -i walkthrough.mp4 -frames:v 1 still.png`, saved as webp at quality 82.
 

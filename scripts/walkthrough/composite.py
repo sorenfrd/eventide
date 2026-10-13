@@ -108,13 +108,9 @@ class Shot:
         return fr
 shots=[Shot(n) for n in 'ABCDEF']
 A,B,C,D,E,F=shots
-# Camera keys: (time, centre x, centre y, zoom) in 2560x1600 source pixels.
-c=A.downs[0];    A.keys=[(0,1280,800,1),(0.5,1280,800,1),(c-0.2,1400,980,1.35),(A.dur,1410,980,1.42)]
-c=B.downs[0];    B.keys=[(0,1280,800,1),(0.4,1280,800,1),(c+0.15,1280,800,1.0),(c+0.9,1280,790,1.1),(B.dur,1280,790,1.13)]
-c1,c2=C.downs;   C.keys=[(0,1280,800,1),(0.4,1280,800,1),(c1-0.2,1480,800,1.18),(c2+0.3,1480,820,1.2),(C.dur,1480,830,1.22)]
-c1,c2,c3=D.downs;D.keys=[(0,1480,830,1.22),(c2-0.2,1480,850,1.22),(c3+0.5,1480,900,1.22),(D.dur,1660,920,1.36)]
-c1,c2,c3=E.downs;E.keys=[(0,1660,920,1.36),(c1-0.3,1480,930,1.2),(c2-0.2,1480,930,1.2),(c2+0.7,1560,900,1.3),(c3-0.2,1620,950,1.4),(E.dur,1630,950,1.46)]
-f1,f2,f3,f4=F.downs;F.keys=[(0,1330,775,1.2),(f1+0.4,1330,775,1.2),(f1+1.2,1280,800,1.0),(f2+0.3,1400,760,1.18),(f3-0.2,1450,760,1.3),(f4+0.4,1300,720,1.22),(F.dur,1300,720,1.26)]
+# The camera stays locked at 1x. A slow continuous zoom made the sharp cursor shimmer
+# against the resampling background in playback, so the footage is shown as recorded.
+for s in shots: s.keys=[(0,1280,800,1),(s.dur,1280,800,1)]
 ff=subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(FPS),'-i','-',
   '-c:v','libx264','-preset','slow','-crf',CRF,'-pix_fmt','yuv420p','-profile:v','high','-level','4.0','-tune','animation','-movflags','+faststart','-an',OUT],stdin=subprocess.PIPE)
 sm=lambda k:k*k*(3-2*k)
