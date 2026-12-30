@@ -209,7 +209,7 @@ body{font-family:var(--font);font-size:14px;line-height:1.5;background:var(--bg)
 ::selection{background:var(--sel);color:var(--t1)}
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:4px}
 *{scrollbar-width:thin;scrollbar-color:var(--b2) transparent}
-.login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--side);padding:24px 16px}
+.login-wrap{min-height:100vh;display:flex;flex-direction:column;gap:20px;align-items:center;justify-content:center;background:var(--side);padding:24px 16px}
 .login-shell{width:100%;max-width:880px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:var(--s1);border:1px solid var(--b1);border-radius:12px;overflow:hidden}
 .login-card{padding:40px;min-width:0}
 .login-side{padding:40px;background:var(--side);border-left:1px solid var(--b1);min-width:0;display:flex;flex-direction:column;gap:16px}
@@ -220,6 +220,8 @@ body{font-family:var(--font);font-size:14px;line-height:1.5;background:var(--bg)
 .login-err{background:var(--err-bg);border:1px solid var(--err-bd);border-radius:var(--rs);padding:10px 12px;font-size:13px;color:var(--err-fg);margin-bottom:16px}
 .login-alt{text-align:center;margin-top:16px;font-size:13px;color:var(--t2)}
 .login-alt button{background:none;border:none;font:inherit;color:var(--t1);font-weight:500;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.login-credit{font-size:13px;color:var(--t2)}
+.login-credit a{display:inline-block;padding:4px 0;color:var(--t1);font-weight:500;text-decoration:underline;text-underline-offset:3px}
 .demo-h{font-size:16px;font-weight:600;letter-spacing:-.01em}
 .demo-note{font-size:13px;color:var(--t2)}
 .demo-list{display:flex;flex-direction:column;border:1px solid var(--b1);border-radius:var(--r);background:var(--s1);overflow:hidden}
@@ -411,6 +413,7 @@ function LoginScreen({onSignIn, onRegister}) {
       <span className="dr-go" aria-hidden="true">{quick===r?'Signing in…':<>Enter <span className="dr-arrow">{I.chevronRight}</span></>}</span>
     </button>)}</div>
   </aside>;
+  const credit=<footer className="login-credit">Built by <a href="https://sorenford.com/">Soren Ford</a></footer>;
   if(mode==='register') return <div className="login-wrap"><div className="login-shell"><form className="login-card" onSubmit={e=>{e.preventDefault();doRegister()}} noValidate>
     {brand}<h1 className="login-sub">Attendee Registration</h1><p className="login-lede">Create an account to browse the agenda and build your schedule.</p>
     {err&&<div className="login-err" role="alert">{err}</div>}
@@ -421,7 +424,7 @@ function LoginScreen({onSignIn, onRegister}) {
     <div className="fg"><label className="fl" htmlFor="reg-pw2">Confirm Password *</label><input id="reg-pw2" className="fi" type="password" value={regPw2} onChange={e=>setRegPw2(e.target.value)} placeholder="Re-enter password" autoComplete="new-password"/></div></div>
     <button type="submit" className="btn btn-p" disabled={busy} style={{width:'100%',height:40,marginTop:4}}>{busy?'Creating account…':'Create Account'}</button>
     <div className="login-alt">Already have an account? <button type="button" onClick={()=>{setMode('login');setErr('')}}>Sign in</button></div>
-  </form>{side}</div></div>;
+  </form>{side}</div>{credit}</div>;
   return <div className="login-wrap"><div className="login-shell"><form className="login-card" onSubmit={e=>{e.preventDefault();submit()}} noValidate>
     {brand}<h1 className="login-sub">Sign in</h1><p className="login-lede">Event Management Platform</p>
     {err&&<div className="login-err" role="alert">{err}</div>}
@@ -429,7 +432,7 @@ function LoginScreen({onSignIn, onRegister}) {
     <div className="fg"><label className="fl" htmlFor="login-pw">Password</label><input id="login-pw" className="fi" type="password" value={pw} onChange={e=>setPw(e.target.value)} placeholder="Enter password" autoComplete="current-password"/></div>
     <button type="submit" className="btn btn-p" disabled={busy} style={{width:'100%',height:40,marginTop:4}}>{busy?'Signing in…':'Sign In'}</button>
     <div className="login-alt">Attending an event? <button type="button" onClick={()=>{setMode('register');setErr('')}}>Register here</button></div>
-  </form>{side}</div></div>;
+  </form>{side}</div>{credit}</div>;
 }
 
 // ═══ SHARED ═══
